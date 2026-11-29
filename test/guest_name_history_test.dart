@@ -1,3 +1,4 @@
+import 'package:bridgechat/past_chats_screen.dart';
 import 'package:bridgechat/guest_rooms_list.dart';
 import 'package:bridgechat/app_language.dart';
 import 'package:bridgechat/guest_name_dialog.dart';
@@ -8,6 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
 void main() {
+  test('currentChats has the exact labels 현재 대화 and Одоогийн чат', () {
+    expect(messages['currentChats'], equals(['현재 대화', 'Одоогийн чат']));
+  });
+  test('search opens a saved copy without marking a guest conversation ended', () {
+    final screen = PastChats.openResult({'room': 'guest:one', 'guest': true}, '손님');
+    expect(screen.room, 'guest:one');
+    expect(screen.guest, isTrue);
+    expect(screen.closed, isFalse);
+    expect(messages['memberBadge'], ['회원 대화', 'Гишүүний чат']);
+  });
   test('all recent rooms share a chronological list with no duplicate', () {
     final archived = {
       'old': SavedRoomRow('old', {'time': 12}, null),
