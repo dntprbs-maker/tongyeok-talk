@@ -1,3 +1,4 @@
+import 'direct_chat_name_action.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -652,13 +653,10 @@ class ChatScreenState extends State<ChatScreen>
       listenable: _contactNames,
       builder: (context, _) => StreamBuilder<String?>(
         stream: _aliasStream,
-        builder: (context, snapshot) => Row(
-        children: [
-          Expanded(child: name(snapshot.data ?? _contactNames.name(peer) ?? original)),
-          IconButton(
-            tooltip: tr(context, 'contactAliasEdit'),
-            icon: const Icon(Icons.edit_outlined, size: 19),
-            onPressed: snapshot.connectionState == ConnectionState.waiting ||
+        builder: (context, snapshot) => DirectChatNameAction(
+          name: snapshot.data ?? _contactNames.name(peer) ?? original,
+          label: tr(context, 'contactAliasEdit'),
+          onEdit: snapshot.connectionState == ConnectionState.waiting ||
                     snapshot.hasError
                 ? null
                 : () => showDialog<void>(
@@ -672,8 +670,6 @@ class ChatScreenState extends State<ChatScreen>
                     onClearContact: _contactNames.hasManual(peer) ? () => _contactNames.clear(peer) : null,
                   ),
                 ),
-          ),
-        ],
         ),
       ),
     );
