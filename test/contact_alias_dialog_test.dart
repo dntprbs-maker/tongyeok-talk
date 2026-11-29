@@ -1,9 +1,30 @@
+import 'package:bridgechat/direct_chat_name_action.dart';
 import 'package:bridgechat/app_language.dart';
 import 'package:bridgechat/contact_aliases.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('the rename label remains visible when editing is unavailable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DirectChatNameAction(
+            name: 'Бат',
+            label: 'Нэр солих',
+            onEdit: null,
+          ),
+        ),
+      ),
+    );
+    final action = find.widgetWithText(TextButton, 'Нэр солих');
+    expect(action, findsOneWidget);
+    expect(tester.widget<TextButton>(action).onPressed, isNull);
+    expect(messages['contactAliasEdit'], ['이름 바꾸기', 'Нэр солих']);
+  });
+
   test('only direct conversations identify a peer', () {
     final direct = {
       'participants': ['me', 'peer'],
@@ -29,8 +50,10 @@ void main() {
             home: Scaffold(
               body: Builder(
                 builder:
-                    (context) => TextButton(
-                      onPressed:
+                    (context) => DirectChatNameAction(
+                      name: '홍길동',
+                      label: tr(context, 'contactAliasEdit'),
+                      onEdit:
                           () => showDialog<void>(
                             context: context,
                             builder:
@@ -40,7 +63,6 @@ void main() {
                                   onSave: (value) async => saved = value,
                                 ),
                           ),
-                      child: const Text('열기'),
                     ),
               ),
             ),
@@ -49,10 +71,16 @@ void main() {
       );
 
       Future<void> open() async {
-        await tester.tap(find.text('열기'));
+        await tester.tap(find.text('이름 바꾸기'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('홍길동'), findsOneWidget);
-        expect(find.text('별칭은 내 화면에만 보입니다.'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('홍길동'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('내 화면에만 보이는 이름이에요.'), findsOneWidget);
       }
 
       await open();
