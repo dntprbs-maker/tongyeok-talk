@@ -1,9 +1,14 @@
+import 'chat_menu_dialog.dart';
+
 import 'package:flutter/material.dart';
+
 import 'referral_screen.dart';
 import 'app_language.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'ui_errors.dart';
 import 'push_service.dart';
 import 'push_platform.dart' as platform;
@@ -24,18 +29,16 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
   final _pushChanges = ValueNotifier<int>(0);
-  late final _profile =
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(FirebaseAuth.instance.currentUser!.uid)
-          .get();
-  late final _contact =
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(FirebaseAuth.instance.currentUser!.uid)
-          .collection('private')
-          .doc('contact')
-          .get();
+  late final _profile = FirebaseFirestore.instance
+      .collection('users')
+      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .get();
+  late final _contact = FirebaseFirestore.instance
+      .collection('users')
+      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .collection('private')
+      .doc('contact')
+      .get();
   String? _error;
   bool _busy = false;
   String _push = 'off';
@@ -129,179 +132,223 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  void _showDetails(String title, Widget child) {
-    showDialog<void>(
+  Future<void> _showDetails(String title, Widget child) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
       context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(title),
-            scrollable: true,
-            content: SizedBox(width: 420, child: child),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(tr(dialogContext, 'chatCreditClose')),
-              ),
-            ],
-          ),
+      barrierColor: const Color(0xAB101827),
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return ChatMenuDialog(title: title, headline: null, child: child);
+      },
     );
   }
 
-  void _openAccount() => _showDetails(
-    tr(context, 'account'),
-    Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+  Future<void> _openAccount() async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xAB101827),
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        Widget loading() {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+
+        Widget failure(Object? error) => Text(
+          tr(
+            dialogContext,
+            error == null ? 'guestConnectionError' : errorKey(error),
+          ),
+        );
+
+        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           future: _profile,
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return Text(tr(context, errorKey(snap.error!)));
+          builder: (context, profileSnapshot) {
+            final profile = profileSnapshot.data?.data();
+            final profileLoading =
+                profileSnapshot.connectionState == ConnectionState.waiting;
+            final profileFailed =
+                profileSnapshot.hasError ||
+                (!profileLoading && profile == null);
+
+            String? headline;
+            if (profile != null) {
+              final displayName = (profile['displayName'] as String?)?.trim();
+              final username = (profile['username'] as String?)?.trim();
+
+              if (displayName != null && displayName.isNotEmpty) {
+                headline = displayName;
+              } else if (username != null && username.isNotEmpty) {
+                headline = username;
+              }
             }
-            final data = snap.data?.data();
-            final name =
-                data?['displayName'] as String? ??
-                data?['username'] as String? ??
-                '';
-            final preferredLanguage = data?['preferredLanguage'] as String?;
-            final languageLabel =
-                !snap.hasData
-                    ? ''
-                    : preferredLanguage == 'Mongolian'
-                    ? tr(context, 'mn')
-                    : preferredLanguage == 'Korean'
-                    ? tr(context, 'ko')
-                    : '';
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFFE6EFFF),
-                child: Text(name.isEmpty ? '?' : name.characters.first),
-              ),
-              title: Text(
-                name,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${tr(context, 'signupLanguage')}: $languageLabel\n${tr(context, 'signupLanguageHelp')}',
-              ),
+
+            return ChatMenuDialog(
+              title: tr(context, 'account'),
+              headline: headline,
+              child: profileLoading
+                  ? loading()
+                  : profileFailed
+                  ? failure(profileSnapshot.error)
+                  : FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      future: _contact,
+                      builder: (context, contactSnapshot) {
+                        final contactLoading =
+                            contactSnapshot.connectionState ==
+                            ConnectionState.waiting;
+                        final contactFailed =
+                            contactSnapshot.hasError ||
+                            (!contactLoading && contactSnapshot.data == null);
+
+                        if (contactLoading) {
+                          return loading();
+                        }
+
+                        if (contactFailed) {
+                          return failure(contactSnapshot.error);
+                        }
+
+                        final profileData = profile!;
+                        final contact = contactSnapshot.data?.data();
+
+                        final preferredLanguage =
+                            (profileData['preferredLanguage'] as String?)
+                                ?.trim();
+                        final language = preferredLanguage == 'Korean'
+                            ? tr(context, 'ko')
+                            : preferredLanguage == 'Mongolian'
+                            ? tr(context, 'mn')
+                            : (preferredLanguage ?? '');
+
+                        final phone =
+                            (contact?['phoneE164'] as String?)?.trim() ?? '';
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ProfileDetailRow(
+                              icon: Icons.language,
+                              label: tr(context, 'language'),
+                              value: language,
+                            ),
+                            const Divider(),
+                            if (phone.isNotEmpty)
+                              ProfileDetailRow(
+                                icon: Icons.phone_outlined,
+                                label: tr(context, 'phone'),
+                                value: profileDisplayPhone(phone),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
             );
           },
-        ),
-        const SizedBox(height: 8),
-        FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: _contact,
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return Text(tr(context, errorKey(snap.error!)));
-            }
-            final data = snap.data?.data();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (data != null) Text(data['phoneE164'] as String? ?? ''),
-                const SizedBox(height: 8),
-                Text(
-                  tr(
-                    context,
-                    data == null ? 'legacyAccount' : 'phoneUnverified',
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
+        );
+      },
+    );
+  }
 
   void _openPush() => _showDetails(
     tr(context, 'pushTitle'),
     AnimatedBuilder(
       animation: _pushChanges,
-      builder:
-          (context, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (platform.appleMobile)
-                ApplePushEnableControl(
-                  status: _push,
-                  busy: _busy || _pushLoading,
-                  onEnable: _togglePush,
-                )
-              else
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr(context, 'pushReception')),
-                  subtitle: Text(tr(context, 'pushDeviceOnly')),
-                  secondary: Icon(
-                    _push == 'enabled'
-                        ? Icons.notifications_active
-                        : Icons.notifications_off_outlined,
-                  ),
-                  value: _push == 'enabled',
-                  onChanged:
-                      _busy || _pushLoading || _push == 'unsupported'
-                          ? null
-                          : (_) => _togglePush(),
-                ),
-              if (_busy || _pushLoading) const LinearProgressIndicator(),
-              Text(
-                tr(
-                  context,
-                  _push == 'enabled'
-                      ? 'pushEnabled'
-                      : _push == 'denied'
-                      ? 'pushDenied'
-                      : _push == 'unsupported'
-                      ? 'pushUnsupported'
-                      : 'pushOff',
-                ),
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (platform.appleMobile)
+            ApplePushEnableControl(
+              status: _push,
+              busy: _busy || _pushLoading,
+              onEnable: _togglePush,
+            )
+          else
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr(context, 'pushReception')),
+              subtitle: Text(tr(context, 'pushDeviceOnly')),
+              secondary: Icon(
+                _push == 'enabled'
+                    ? Icons.notifications_active
+                    : Icons.notifications_off_outlined,
               ),
-              const SizedBox(height: 8),
-              Text(
-                tr(context, 'pushTrial'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (_error == 'pushFailed')
-                Text(
-                  tr(context, 'pushFailed'),
-                  style: const TextStyle(color: Colors.red),
-                ),
-            ],
+              value: _push == 'enabled',
+              onChanged: _busy || _pushLoading || _push == 'unsupported'
+                  ? null
+                  : (_) => _togglePush(),
+            ),
+          if (_busy || _pushLoading) const LinearProgressIndicator(),
+          Text(
+            tr(
+              context,
+              _push == 'enabled'
+                  ? 'pushEnabled'
+                  : _push == 'denied'
+                  ? 'pushDenied'
+                  : _push == 'unsupported'
+                  ? 'pushUnsupported'
+                  : 'pushOff',
+            ),
           ),
+          const SizedBox(height: 8),
+          Text(
+            tr(context, 'pushTrial'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_error == 'pushFailed')
+            Text(
+              tr(context, 'pushFailed'),
+              style: const TextStyle(color: Colors.red),
+            ),
+        ],
+      ),
     ),
   );
 
   void _showPage(Widget page) {
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => FractionallySizedBox(heightFactor: .9, child: page),
+      barrierColor: const Color(0xAB101827),
+      builder: (_) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 640),
+          child: page,
+        ),
+      ),
     );
   }
 
   Future<void> _confirmSignOut() async {
     final result = await showDialog<bool>(
       context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(tr(dialogContext, 'signOut')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr(dialogContext, 'cancel')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text(tr(dialogContext, 'signOut')),
-              ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr(dialogContext, 'signOut')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr(dialogContext, 'cancel')),
           ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr(dialogContext, 'signOut')),
+          ),
+        ],
+      ),
     );
     if (mounted && result == true) await _signOut();
   }
@@ -323,13 +370,18 @@ class _SettingsScreenState extends State<SettingsScreen>
             _item(Icons.person_outline, tr(context, 'account'), _openAccount),
             _screenLanguageOption(),
             if (androidContactsAvailable)
-              _item(Icons.contacts_outlined, tr(context, 'contactNamesSettings'), () async {
-                final user = FirebaseAuth.instance.currentUser;
-                if (user == null) return;
-                final contacts = ContactNames.forAccount(user.uid);
-                if (!contacts.initialized) await contacts.initialize();
-                if (context.mounted) await showContactNameSettings(context, contacts);
-              }),
+              _item(
+                Icons.contacts_outlined,
+                tr(context, 'contactNamesSettings'),
+                () async {
+                  final user = FirebaseAuth.instance.currentUser;
+                  if (user == null) return;
+                  final contacts = ContactNames.forAccount(user.uid);
+                  if (!contacts.initialized) await contacts.initialize();
+                  if (context.mounted)
+                    await showContactNameSettings(context, contacts);
+                },
+              ),
             _item(
               Icons.card_giftcard_outlined,
               referralLabel(context),
@@ -442,10 +494,9 @@ class ApplePushEnableControl extends StatelessWidget {
       Text(tr(context, kIsWeb ? 'applePushHelp' : 'nativeApplePushHelp')),
       const SizedBox(height: 12),
       FilledButton.icon(
-        onPressed:
-            busy || status == 'enabled' || status == 'unsupported'
-                ? null
-                : onEnable,
+        onPressed: busy || status == 'enabled' || status == 'unsupported'
+            ? null
+            : onEnable,
         icon: Icon(
           status == 'enabled'
               ? Icons.check_circle_outline
