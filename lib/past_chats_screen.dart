@@ -1,3 +1,4 @@
+import 'guest_summary.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -80,20 +81,30 @@ class _PastChatsState extends State<PastChats> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, i) {
                 final row = rows[i], guest = row['guest'] == true;
+                final name =
+                    guest
+                        ? guestListName(context, row, null)
+                        : row['name'] as String;
                 return ListTile(
                   leading: Icon(
                     Icons.history,
                     color: guest ? guestChatColor : memberChatColor,
                   ),
-                  title: Text(row['name'] as String),
-                  subtitle: ChatKindBadge(guest: guest),
-                  trailing: Text(
-                    DateFormat('MM.dd HH:mm').format(
-                      DateTime.fromMillisecondsSinceEpoch(
-                        (row['time'] as num).toInt(),
-                      ),
-                    ),
-                  ),
+                  title: Text(name),
+                  subtitle:
+                      guest
+                          ? GuestRoomDetails(saved: row)
+                          : ChatKindBadge(guest: false),
+                  trailing:
+                      guest
+                          ? null
+                          : Text(
+                            DateFormat('MM.dd HH:mm').format(
+                              DateTime.fromMillisecondsSinceEpoch(
+                                (row['time'] as num).toInt(),
+                              ),
+                            ),
+                          ),
                   onTap:
                       () => Navigator.push(
                         context,
@@ -101,8 +112,9 @@ class _PastChatsState extends State<PastChats> {
                           builder:
                               (_) => SavedChatScreen(
                                 room: row['room'] as String,
-                                name: row['name'] as String,
+                                name: name,
                                 guest: guest,
+                                closed: guest,
                               ),
                         ),
                       ),
@@ -118,15 +130,32 @@ class _PastChatsState extends State<PastChats> {
 
 class SavedChatScreen extends StatelessWidget {
   final String room, name;
-  final bool guest;
+  final bool guest, closed;
   const SavedChatScreen({
     super.key,
     required this.room,
     required this.name,
     required this.guest,
+    this.closed = false,
   });
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar:
+        closed
+            ? SafeArea(
+              child: Container(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
+                child: Text(
+                  tr(context, 'closedWebNotice'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+            : null,
     appBar: AppBar(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,10 +164,13 @@ class SavedChatScreen extends StatelessWidget {
     ),
     body: Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(tr(context, 'savedReadOnly')),
-        ),
+        if (!closed)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              tr(context, closed ? 'closedWebNotice' : 'savedReadOnly'),
+            ),
+          ),
         Expanded(
           child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: LocalArchive.instance.messages(
