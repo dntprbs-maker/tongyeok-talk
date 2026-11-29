@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'chat_service.dart';
 import 'chat_screen.dart';
 import 'auth_service.dart';
@@ -33,10 +34,9 @@ class _PhoneSearchFormatter extends TextInputFormatter {
     if (input.isEmpty || (oldValue.text == _mobilePrefix && input == '010')) {
       return _emptyPhone;
     }
-    final suffix =
-        input.startsWith(_mobilePrefix)
-            ? input.substring(_mobilePrefix.length)
-            : input;
+    final suffix = input.startsWith(_mobilePrefix)
+        ? input.substring(_mobilePrefix.length)
+        : input;
     final digits = suffix.replaceAll('-', '');
     final String formatted;
     if (digits.length == 11 && digits.startsWith('010')) {
@@ -61,7 +61,13 @@ class _PhoneSearchFormatter extends TextInputFormatter {
 }
 
 class NewConversationScreen extends StatefulWidget {
-  const NewConversationScreen({super.key});
+  final bool smsSearch;
+  final bool allowGuest;
+  const NewConversationScreen({
+    super.key,
+    this.smsSearch = false,
+    this.allowGuest = true,
+  });
   @override
   State<NewConversationScreen> createState() => _NewConversationScreenState();
 }
@@ -120,11 +126,8 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute<void>(
-              builder:
-                  (_) => ChatScreen(
-                    conversationId: cid,
-                    otherUserName: _name(user),
-                  ),
+              builder: (_) =>
+                  ChatScreen(conversationId: cid, otherUserName: _name(user)),
             ),
           );
         }
@@ -165,8 +168,8 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
-            builder:
-                (_) => ChatScreen(conversationId: room.id, otherUserName: name),
+            builder: (_) =>
+                ChatScreen(conversationId: room.id, otherUserName: name),
           ),
         );
       }
@@ -193,17 +196,12 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
               onChanged: _busy ? null : (v) => setState(() => _group = v),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.qr_code_2),
-              label: Text(tr(context, 'guestInvite')),
-              onPressed:
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const GuestInviteScreen(),
-                    ),
-                  ),
-            ),
+            if (!widget.smsSearch && widget.allowGuest)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(tr(context, 'guestInvite')),
+                onPressed: () => showGuestInvite(context),
+              ),
             const SizedBox(height: 20),
             ExcludeSemantics(
               child: Text(
@@ -217,6 +215,9 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
               child: TextField(
                 key: const ValueKey('search-phone'),
                 controller: _phone,
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
                 autofocus:
                     kIsWeb || defaultTargetPlatform != TargetPlatform.android,
                 inputFormatters: const [_PhoneSearchFormatter()],
@@ -253,27 +254,38 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
+            if (widget.smsSearch &&
+                widget.allowGuest &&
+                !_group &&
+                _error == 'userNotFound')
+              FilledButton.icon(
+                icon: const Icon(Icons.sms_outlined),
+                label: Text(tr(context, 'sendChatLink')),
+                onPressed: () => showGuestInvite(
+                  context,
+                  smsOnly: true,
+                  recipient: _phone.text,
+                ),
+              ),
             if (_group) ...[
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children:
-                    _selected
-                        .map(
-                          (u) => InputChip(
-                            label: Text(_name(u)),
-                            deleteButtonTooltipMessage: tr(
-                              context,
-                              'removeParticipant',
-                            ),
-                            onDeleted:
-                                _busy
-                                    ? null
-                                    : () => setState(() => _selected.remove(u)),
-                          ),
-                        )
-                        .toList(),
+                children: _selected
+                    .map(
+                      (u) => InputChip(
+                        label: Text(_name(u)),
+                        deleteButtonTooltipMessage: tr(
+                          context,
+                          'removeParticipant',
+                        ),
+                        onDeleted: _busy
+                            ? null
+                            : () => setState(() => _selected.remove(u)),
+                      ),
+                    )
+                    .toList(),
               ),
               if (_selected.isNotEmpty)
                 Padding(

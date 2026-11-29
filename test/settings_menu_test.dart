@@ -1,5 +1,8 @@
+import '../lib/chat_menu_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import '../lib/app_language.dart';
 import '../lib/settings_screen.dart';
 
@@ -19,12 +22,12 @@ void main() {
 
     await tester.tap(find.text(language.text('messageDisplay')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(ChatMenuDialog), findsOneWidget);
     expect(find.text(language.text('showOtherLanguage')), findsOneWidget);
 
-    await tester.tap(find.text(language.text('chatCreditClose')));
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ChatMenuDialog), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
   });
 

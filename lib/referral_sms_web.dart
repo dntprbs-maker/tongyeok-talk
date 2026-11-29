@@ -9,3 +9,9 @@ bool get referralSmsAvailable =>
 
 Future<bool> composeReferralSms(String phone, String code) async =>
     (await _compose(phone, code).toDart).toDart;
+
+@JS('tongyeokComposeGuestSms')
+external JSPromise<JSBoolean> _composeGuest(String link);
+bool get guestSmsAvailable => globalContext.has('tongyeokComposeGuestSms');
+Future<bool> composeGuestSms(String link) async =>
+    (await _composeGuest(link).toDart).toDart;

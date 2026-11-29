@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:sembast/sembast.dart';
+
 import 'local_archive_open.dart';
 
 // A separate durable store, never an evictable Firestore cache. Every operation
@@ -43,6 +45,32 @@ class LocalArchive {
       }
       await marker.put(txn, 2);
     });
+    // Older local archives hold the messages but have no list preview.
+    final previews = StoreRef<String, int>('meta')
+        .record('guestPreviewVersion');
+    await db.transaction((txn) async {
+      if (await previews.get(txn) == 1) return;
+      for (final room in await _rooms.find(
+        txn,
+        finder: Finder(filter: Filter.equals('guest', true)),
+      )) {
+        final last = await _messages.findFirst(
+          txn,
+          finder: Finder(
+            filter: Filter.and([
+              Filter.equals('uid', room.value['uid']),
+              Filter.equals('room', room.value['room']),
+            ]),
+            sortOrders: [SortOrder('time', false), SortOrder('id', false)],
+          ),
+        );
+        if (last != null)
+          await _rooms.record(room.key).update(txn, {
+            'preview': _preview(last.value),
+          });
+      }
+      await previews.put(txn, 1);
+    });
     return db;
   }
 
@@ -66,6 +94,33 @@ class LocalArchive {
     });
   }
 
+  Map<String, Object?> _preview(Map<String, Object?> message) => {
+    for (final key in ['id', 'time', 'source', 'original', 'translation'])
+      key: message[key],
+  };
+
+  Future<void> nameGuest(String uid, String room, String name) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final ref = _rooms.record(key(uid, room));
+      final row = await ref.get(txn);
+      if (!room.startsWith('guest:')) return;
+      if (row == null) {
+        await ref.put(txn, {
+          'uid': uid,
+          'room': room,
+          'guest': true,
+          'time': 0,
+          'alias': name.trim(),
+          'name': name.trim(),
+        });
+        return;
+      }
+      if (row['guest'] != true) return;
+      await ref.update(txn, {'alias': name.trim(), 'name': name.trim()});
+    });
+  }
+
   String key(String uid, String room) => '$uid/$room';
   Future<void> save(
     String uid,
@@ -78,6 +133,7 @@ class LocalArchive {
     await db.transaction((txn) async {
       final previous = await _rooms.record(key(uid, room)).get(txn);
       var latest = (previous?['time'] as num?)?.toInt() ?? 0;
+      var preview = previous?['preview'] as Map?;
       for (final message in messages) {
         final id = message['id'] as String;
         final old = await _messages.record('${key(uid, room)}/$id').get(txn);
@@ -92,12 +148,21 @@ class LocalArchive {
           'room': room,
         });
         final time = (message['time'] as num?)?.toInt() ?? 0;
+        if (guest &&
+            (time > latest ||
+                (time == latest &&
+                    id.compareTo(preview?['id'] as String? ?? '') >= 0))) {
+          preview = _preview(data);
+        }
         if (time > latest) latest = time;
       }
       await _rooms.record(key(uid, room)).put(txn, {
         'uid': uid,
         'room': room,
-        'name': name,
+        'name': guest && previous?['alias'] != null ? previous!['alias'] : name,
+        if (guest && previous?['alias'] != null) 'alias': previous!['alias'],
+        if (guest && preview != null)
+          'preview': Map<String, Object?>.from(preview),
         'guest': guest,
         'time': latest,
       });
@@ -138,17 +203,16 @@ class LocalArchive {
             db,
             finder: Finder(filter: Filter.equals('uid', uid)),
           );
-          final matchingRooms =
-              messages
-                  .where(
-                    (m) => ['original', 'translation'].any(
-                      (k) => (m.value[k] as String? ?? '')
-                          .toLowerCase()
-                          .contains(query),
-                    ),
-                  )
-                  .map((m) => m.value['room'])
-                  .toSet();
+          final matchingRooms = messages
+              .where(
+                (m) => ['original', 'translation'].any(
+                  (k) => (m.value[k] as String? ?? '').toLowerCase().contains(
+                    query,
+                  ),
+                ),
+              )
+              .map((m) => m.value['room'])
+              .toSet();
           return all
               .where(
                 (r) =>
