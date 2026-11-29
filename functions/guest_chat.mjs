@@ -25,16 +25,22 @@ export async function createGuestRoom(db,uid,{now=Date.now(),pilotOnly=false}={}
  });
  return {id,secret};
 }
-export async function joinGuestRoom(db,id,{secret,name,now=Date.now()}){
- if(!/^[a-f0-9]{64}$/.test(secret??'')||typeof name!=='string'||!name.trim()||[...name].length>30)throw Error('invalid_request');
- const token=guestSecret(),room=guestRef(db,id),keys=privateRef(db,id);
+export async function joinGuestRoom(db,id,{secret,name,claim,now=Date.now()}){
+ const hex64 = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+ if (!hex64(secret) || (claim !== undefined && !hex64(claim)) ||
+     typeof name !== 'string' || !name.trim() || [...name].length > 30) throw Error('invalid_request');
+ const token = claim === undefined ? guestSecret() : hash(`enter:${id}:${secret}:${claim}`);
+ const guestHash = hash(token), room=guestRef(db,id), keys=privateRef(db,id);
  await db.runTransaction(async tx=>{
-  const [r,k]=await tx.getAll(room,keys),data=r.data();
-  if(!data||data.status!=='waiting'||!guestOpen(data,now)||!same(k.data()?.inviteHash,hash(secret)))throw Error('session_closed');
+  const [r,k]=await tx.getAll(room,keys), data=r.data();
+  if(!data || !guestOpen(data,now))throw Error('session_closed');
+  const retry = claim !== undefined && active(data,now) && same(k.data()?.guestHash,guestHash);
+  if(!retry && (data.status!=='waiting' || !same(k.data()?.inviteHash,hash(secret))))throw Error('session_closed');
   const owner=await tx.get(db.doc(`users/${data.owner}`));
-  if(!owner.exists||owner.data().deleted)throw Error('session_closed');
+  if(!owner.exists || owner.data().deleted)throw Error('session_closed');
+  if(retry)return;
   tx.update(room,{status:'active',guestName:name.trim(),joinedAt:Timestamp.fromMillis(now),updatedAt:Timestamp.fromMillis(now)});
-  tx.set(keys,{guestHash:hash(token)}); // single-use invite is consumed atomically
+  tx.set(keys,{guestHash});
  });
  return {token};
 }
