@@ -102,7 +102,7 @@ class MyApp extends StatelessWidget {
                     (context) => Scaffold(
                       appBar: AppBar(
                         leading: const BackButton(),
-                        title: Text(tr(context, 'pastChats')),
+                        title: Text(tr(context, 'archiveSearch')),
                       ),
                       body: const PastChats(),
                     ),

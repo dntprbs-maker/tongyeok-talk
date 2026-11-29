@@ -1,3 +1,6 @@
+import 'chat_start_bar.dart';
+import 'guest_chat_screen.dart';
+import 'new_conversation_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,6 +40,7 @@ class RecentConversationsScreen extends StatefulWidget {
 
 class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     with WidgetsBindingObserver {
+  String? _registeredLanguage;
   final currentUser = FirebaseAuth.instance.currentUser!;
   StreamSubscription<Map<String, String>>? _aliasSubscription;
   Map<String, String> _aliases = const {};
@@ -126,37 +130,42 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     super.dispose();
   }
 
-  late final _rewardProfile =
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .snapshots()
-          .map((snapshot) {
-            if (FirebaseAuth.instance.currentUser?.uid != currentUser.uid) {
-              return snapshot;
-            }
-            final profile = snapshot.data();
-            final language = profile?['preferredLanguage'];
-            if (profile?['canPickDisplayLanguage'] == true &&
-                (language == 'Korean' || language == 'Mongolian')) {
-              AppLanguage.instance.useAccountLanguage(
-                currentUser.uid,
-                language == 'Mongolian' ? 'mn' : 'ko',
-              );
-            } else {
-              AppLanguage.instance.keepAccountLanguageFor(null);
-            }
-            return snapshot;
-          });
+  late final _rewardProfile = FirebaseFirestore.instance
+      .collection('users')
+      .doc(currentUser.uid)
+      .snapshots()
+      .map((snapshot) {
+        if (FirebaseAuth.instance.currentUser?.uid != currentUser.uid) {
+          return snapshot;
+        }
+        final profile = snapshot.data();
+        final language = profile?['preferredLanguage'];
+        _registeredLanguage = language as String?;
+        if (profile?['canPickDisplayLanguage'] == true &&
+            (language == 'Korean' || language == 'Mongolian')) {
+          AppLanguage.instance.useAccountLanguage(
+            currentUser.uid,
+            language == 'Mongolian' ? 'mn' : 'ko',
+          );
+        } else {
+          AppLanguage.instance.keepAccountLanguageFor(null);
+        }
+        return snapshot;
+      });
 
   Widget _watchAdsButton() => FilledButton.icon(
     icon: const Icon(Icons.play_arrow_rounded, size: 18),
-    label: LanguageScope.of(context).displayCode == 'ko'
-        ? FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(tr(context, 'watchAds'), maxLines: 1, softWrap: false),
-          )
-        : Text(tr(context, 'watchAds'), textAlign: TextAlign.center),
+    label:
+        LanguageScope.of(context).displayCode == 'ko'
+            ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                tr(context, 'watchAds'),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            )
+            : Text(tr(context, 'watchAds'), textAlign: TextAlign.center),
     style: FilledButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       minimumSize: const Size(0, 44),
@@ -194,12 +203,17 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
                   showLeaderPass: profile?['preferredLanguage'] == 'Korean',
                 );
                 if (!canWatch) return wallet;
-                final stacked = constraints.maxWidth < 270 ||
+                final stacked =
+                    constraints.maxWidth < 270 ||
                     MediaQuery.textScalerOf(context).scale(16) > 21;
                 if (stacked) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [wallet, const SizedBox(height: 8), _watchAdsButton()],
+                    children: [
+                      wallet,
+                      const SizedBox(height: 8),
+                      _watchAdsButton(),
+                    ],
                   );
                 }
                 return Row(
@@ -207,7 +221,9 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
                     Expanded(child: wallet),
                     const SizedBox(width: 8),
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.46),
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.46,
+                      ),
                       child: _watchAdsButton(),
                     ),
                   ],
@@ -225,6 +241,27 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
           .snapshots();
   Future<void> _open(String route) async {
     await Navigator.pushNamed(context, route);
+  }
+
+  Future<void> _startConversation() async {
+    final canInviteGuest = _registeredLanguage == 'Mongolian';
+    final choice =
+        canInviteGuest ? await chooseChatStart(context) : ChatStartMethod.sms;
+    if (!mounted || choice == null) return;
+    if (choice == ChatStartMethod.qr) {
+      await showGuestInvite(context);
+    } else {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder:
+              (_) => NewConversationScreen(
+                smsSearch: true,
+                allowGuest: canInviteGuest,
+              ),
+        ),
+      );
+    }
   }
 
   Future<String> _displayName(Map<String, dynamic> data) async {
@@ -256,10 +293,13 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
-    floatingActionButton:
-        LanguageScope.of(context).displayLanguageAccount == currentUser.uid
-            ? DisplayLanguageSwitcher(uid: currentUser.uid)
-            : QaAccountSwitcher(user: currentUser),
+    bottomNavigationBar: ChatStartBar(
+      switcher:
+          LanguageScope.of(context).displayLanguageAccount == currentUser.uid
+              ? DisplayLanguageSwitcher(uid: currentUser.uid)
+              : QaAccountSwitcher(user: currentUser),
+      onPressed: _startConversation,
+    ),
     appBar: AppBar(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -284,8 +324,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
                 onPressed: () => _open('/newConversation'),
               ),
               IconButton(
-                tooltip: tr(context, 'pastChats'),
-                icon: const Icon(Icons.history),
+                tooltip: tr(context, 'archiveSearch'),
+                icon: const Icon(Icons.manage_search),
                 onPressed: () => _open('/pastChats'),
               ),
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -328,177 +368,217 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
           child: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: _rewardSummary()),
-              SliverToBoxAdapter(child: GuestRoomsList()),
-              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _rooms,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(tr(context, errorKey(snapshot.error!))),
-                      ),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const SliverToBoxAdapter(
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (_contactNames.available) {
-                    final rooms = <String>[];
-                    final peers = <String>{};
-                    for (final room in snapshot.data!.docs) {
-                      final peer = directChatPeer(room.data(), currentUser.uid);
-                      if (peer != null) {
-                        rooms.add(room.id);
-                        peers.add(peer);
-                      }
-                    }
-                    rooms.sort();
-                    final orderedPeers = peers.toList()..sort();
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      _contactNames.loadManualNames(orderedPeers);
-                      _contactNames.setRooms(rooms);
-                    });
-                  }
-                  if (snapshot.data!.docs.isEmpty) {
-                    return SliverPadding(
-                      padding: const EdgeInsets.all(20),
-                      sliver: SliverToBoxAdapter(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 40,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.forum_outlined,
-                                size: 48,
-                                color: Color(0xFF7581CA),
+              GuestRoomsList(
+                builder:
+                    (
+                      savedRooms,
+                    ) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: _rooms,
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError && savedRooms.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                tr(context, errorKey(snapshot.error!)),
                               ),
-                              const SizedBox(height: 16),
-                              Text(
-                                tr(context, 'noChats'),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 20),
-                              OutlinedButton.icon(
-                                onPressed: () => _open('/newConversation'),
-                                icon: const Icon(Icons.person_search_outlined),
-                                label: Text(tr(context, 'findPeople')),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  return SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: SliverList.builder(
-                      itemCount: snapshot.data!.docs.length,
-                      findChildIndexCallback: (key) {
-                        if (key is! ValueKey<String>) return null;
-                        final index = snapshot.data!.docs.indexWhere(
-                          (d) => d.id == key.value,
-                        );
-                        return index < 0 ? null : index;
-                      },
-                      itemBuilder: (context, index) {
-                        final room = snapshot.data!.docs[index],
-                            data = room.data();
-                        return FutureBuilder<String>(
-                          key: ValueKey(room.id),
-                          future: _roomNames.putIfAbsent(
-                            '${room.id}/${data['groupName']}/${data['participants']}/${AppLanguage.instance.code}',
-                            () => _displayName(data),
-                          ),
-                          builder: (context, name) {
-                            final original =
-                                name.data ?? tr(context, 'unknownUser');
-                            final peer = directChatPeer(data, currentUser.uid);
-                            final label = _aliases[peer] ??
-                                (peer == null ? null : _contactNames.name(peer)) ??
-                                original;
-                            return ChatRowCard(
-                              onTap:
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder:
-                                          (_) => ChatScreen(
-                                            conversationId: room.id,
-                                            otherUserName: original,
-                                          ),
-                                    ),
-                                  ),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 0,
-                                  vertical: 4,
-                                ),
-                                minLeadingWidth: 24,
-                                horizontalTitleGap: 12,
-                                leading: UnreadAvatar(
-                                  key: ValueKey('unread-${room.id}'),
-                                  conversationId: room.id,
-                                  uid: currentUser.uid,
-                                  displayName: label,
-                                  group: data['isGroup'] == true,
-                                  bubbleIcon: true,
-                                  messageRevision:
-                                      data['timestamp'] as Timestamp?,
-                                ),
-                                title: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: (data['lastMessage'] as String? ?? '').trim().isEmpty
-                                    ? null
-                                    : Padding(
-                                  padding: const EdgeInsets.only(top: 5),
-                                  child: Text(
-                                    data['lastMessage'] as String? ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                trailing:
-                                    data['timestamp'] is Timestamp
-                                        ? Text(
-                                          DateFormat(
-                                            'MM.dd HH:mm',
-                                            AppLanguage.instance.code,
-                                          ).format(
-                                            (data['timestamp'] as Timestamp)
-                                                .toDate()
-                                                .toLocal(),
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF757D8B),
-                                          ),
-                                        )
-                                        : null,
-                              ),
+                            ),
+                          );
+                        }
+                        if (!snapshot.hasData && savedRooms.isEmpty) {
+                          return const SliverToBoxAdapter(
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final docs = snapshot.data?.docs ?? [];
+                        final members = {for (final doc in docs) doc.id: doc};
+                        final ids = orderConversationIds({
+                          for (final doc in docs)
+                            doc.id:
+                                (doc.data()['timestamp'] as Timestamp?)
+                                    ?.millisecondsSinceEpoch ??
+                                0,
+                        }, savedRooms);
+                        if (_contactNames.available) {
+                          final rooms = <String>[];
+                          final peers = <String>{};
+                          for (final room in docs) {
+                            final peer = directChatPeer(
+                              room.data(),
+                              currentUser.uid,
                             );
-                          },
+                            if (peer != null) {
+                              rooms.add(room.id);
+                              peers.add(peer);
+                            }
+                          }
+                          rooms.sort();
+                          final orderedPeers = peers.toList()..sort();
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (!mounted) return;
+                            _contactNames.loadManualNames(orderedPeers);
+                            _contactNames.setRooms(rooms);
+                          });
+                        }
+                        if (ids.isEmpty) {
+                          return SliverPadding(
+                            padding: const EdgeInsets.all(20),
+                            sliver: SliverToBoxAdapter(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 40,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Icon(
+                                      Icons.forum_outlined,
+                                      size: 48,
+                                      color: Color(0xFF7581CA),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      tr(context, 'noChats'),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 20),
+                                    OutlinedButton.icon(
+                                      onPressed:
+                                          () => _open('/newConversation'),
+                                      icon: const Icon(
+                                        Icons.person_search_outlined,
+                                      ),
+                                      label: Text(tr(context, 'findPeople')),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          sliver: SliverList.builder(
+                            itemCount: ids.length,
+                            findChildIndexCallback: (key) {
+                              if (key is! ValueKey<String>) return null;
+                              final index = ids.indexOf(key.value);
+                              return index < 0 ? null : index;
+                            },
+                            itemBuilder: (context, index) {
+                              final id = ids[index], room = members[id];
+                              if (room == null)
+                                return KeyedSubtree(
+                                  key: ValueKey(id),
+                                  child: savedRooms[id]!.tile(context),
+                                );
+                              final data = room.data();
+                              return FutureBuilder<String>(
+                                key: ValueKey(room.id),
+                                future: _roomNames.putIfAbsent(
+                                  '${room.id}/${data['groupName']}/${data['participants']}/${AppLanguage.instance.code}',
+                                  () => _displayName(data),
+                                ),
+                                builder: (context, name) {
+                                  final original =
+                                      name.data ?? tr(context, 'unknownUser');
+                                  final peer = directChatPeer(
+                                    data,
+                                    currentUser.uid,
+                                  );
+                                  final label =
+                                      _aliases[peer] ??
+                                      (peer == null
+                                          ? null
+                                          : _contactNames.name(peer)) ??
+                                      original;
+                                  return ChatRowCard(
+                                    onTap:
+                                        () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder:
+                                                (_) => ChatScreen(
+                                                  conversationId: room.id,
+                                                  otherUserName: original,
+                                                ),
+                                          ),
+                                        ),
+                                    child: ListTile(
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 0,
+                                            vertical: 4,
+                                          ),
+                                      minLeadingWidth: 24,
+                                      horizontalTitleGap: 12,
+                                      leading: UnreadAvatar(
+                                        key: ValueKey('unread-${room.id}'),
+                                        conversationId: room.id,
+                                        uid: currentUser.uid,
+                                        displayName: label,
+                                        group: data['isGroup'] == true,
+                                        bubbleIcon: true,
+                                        messageRevision:
+                                            data['timestamp'] as Timestamp?,
+                                      ),
+                                      title: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      subtitle:
+                                          (data['lastMessage'] as String? ?? '')
+                                                  .trim()
+                                                  .isEmpty
+                                              ? null
+                                              : Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 5,
+                                                ),
+                                                child: Text(
+                                                  data['lastMessage']
+                                                          as String? ??
+                                                      '',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                      trailing:
+                                          data['timestamp'] is Timestamp
+                                              ? Text(
+                                                DateFormat(
+                                                  'MM.dd HH:mm',
+                                                  AppLanguage.instance.code,
+                                                ).format(
+                                                  (data['timestamp']
+                                                          as Timestamp)
+                                                      .toDate()
+                                                      .toLocal(),
+                                                ),
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF757D8B),
+                                                ),
+                                              )
+                                              : null,
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         );
                       },
                     ),
-                  );
-                },
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],

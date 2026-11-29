@@ -1,3 +1,6 @@
+import 'guest_name_dialog.dart';
+import 'guest_summary.dart';
+import 'chat_menu_dialog.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -77,8 +80,20 @@ String guestError(Object error) =>
         ? 'guestPilotOnly'
         : 'guestConnectionError';
 
+Future<void> showGuestInvite(
+  BuildContext context, {
+  bool smsOnly = false,
+  String? recipient,
+}) => showDialog<void>(
+  context: context,
+  barrierColor: const Color(0xAB101827),
+  builder: (_) => GuestInviteScreen(smsOnly: smsOnly, recipient: recipient),
+);
+
 class GuestInviteScreen extends StatefulWidget {
-  const GuestInviteScreen({super.key});
+  final bool smsOnly;
+  final String? recipient;
+  const GuestInviteScreen({super.key, this.smsOnly = false, this.recipient});
   @override
   State<GuestInviteScreen> createState() => _GuestInviteScreenState();
 }
@@ -167,165 +182,172 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'guestInvite'))),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        const Text(
-          '카메라로 QR을 찍거나 문자로 받은 초대 링크를 눌러 주세요.',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        const Text('이름을 입력하고 동의한 뒤 채팅창에 글을 써 주세요.'),
-        const SizedBox(height: 20),
-        FutureBuilder<Map<String, dynamic>>(
-          future: _invite,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(tr(context, guestError(snapshot.error!))),
-                ),
-              );
-            }
-            final invite = snapshot.data;
-            if (invite == null) {
-              return Column(
-                children: [
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(tr(context, 'guestInviteLoading')),
-                ],
-              );
-            }
-            final id = invite['id'] as String;
-            final linkOrigin =
-                _invitePreview
-                    ? 'https://tongyeok-talk-lab-20261024.web.app'
-                    : guestBackend;
-            final link =
-                '$linkOrigin/guest?room=$id#invite=${invite['secret']}';
-            final invitationText =
-                '통역톡 비회원 대화 초대입니다. 아래 링크를 열고 이름을 입력한 뒤, '
-                '동의하고 채팅창에 글을 써 주세요.\n$link';
-            return Column(
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _invite,
+    builder: (context, snapshot) {
+      final invite = snapshot.data;
+      if (invite == null || snapshot.hasError) {
+        return ChatMenuDialog(
+          title: tr(context, widget.smsOnly ? 'startWithSms' : 'startWithQr'),
+          child:
+              snapshot.hasError
+                  ? Text(tr(context, guestError(snapshot.error!)))
+                  : LinearProgressIndicator(
+                    semanticsLabel: tr(context, 'guestInviteLoading'),
+                  ),
+        );
+      }
+      final origin =
+          _invitePreview
+              ? 'https://tongyeok-talk-lab-20261024.web.app'
+              : guestBackend;
+      final link =
+          '$origin/guest?room=${invite['id']}#invite=${invite['secret']}';
+      return _inviteDialog(context, link, () async {
+        if (sms.guestSmsAvailable) return sms.composeGuestSms(link);
+        return launchUrl(
+          Uri(
+            scheme: 'sms',
+            path: widget.recipient?.replaceAll('-', ''),
+            query:
+                'body=${Uri.encodeComponent("통역톡 대화 초대입니다. 링크를 열고 한국어로 대화해 주세요.\n$link")}',
+          ),
+          mode: LaunchMode.externalApplication,
+        );
+      });
+    },
+  );
+
+  Widget _inviteDialog(
+    BuildContext context,
+    String link,
+    Future<bool> Function() compose,
+  ) {
+    final bool smsOnly = widget.smsOnly;
+    final theme = Theme.of(context);
+
+    return ChatMenuDialog(
+      title: tr(context, smsOnly ? 'startWithSms' : 'startWithQr'),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double qrSize =
+              constraints.hasBoundedWidth
+                  ? (constraints.maxWidth - 32).clamp(1.0, 220.0).toDouble()
+                  : 220.0;
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: guestChatColor),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: QrImageView(
-                      data: link,
-                      size: 230,
-                      backgroundColor: Colors.white,
-                      errorCorrectionLevel: QrErrorCorrectLevel.M,
+                if (!smsOnly) ...[
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: const BoxDecoration(color: Colors.white),
+                      child: QrImageView(
+                        data: link,
+                        size: qrSize,
+                        backgroundColor: Colors.white,
+                        eyeStyle: const QrEyeStyle(
+                          eyeShape: QrEyeShape.square,
+                          color: Colors.black,
+                        ),
+                        dataModuleStyle: const QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.square,
+                          color: Colors.black,
+                        ),
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '카메라로 QR을 찍어 주세요.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '한국어로 대화할 수 있어요.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (smsOnly &&
+                    sms.guestSmsAvailable &&
+                    widget.recipient != null) ...[
+                  Text(tr(context, 'pasteGuestRecipient')),
+                  TextButton.icon(
+                    onPressed:
+                        () => Clipboard.setData(
+                          ClipboardData(text: widget.recipient!),
+                        ),
+                    icon: const Icon(Icons.copy),
+                    label: Text(
+                      '${tr(context, 'copyGuestRecipient')}  ${widget.recipient}',
+                    ),
+                  ),
+                ],
+                ...[
+                  FilledButton.icon(
+                    onPressed: () async {
+                      bool ok = false;
+                      try {
+                        ok = await compose();
+                      } catch (_) {
+                        ok = false;
+                      }
+                      if (!context.mounted) return;
+                      if (!ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(tr(context, 'guestCopyFallback')),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.sms_outlined),
+                    label: Text(tr(context, 'sendChatLink')),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: link));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr(context, 'guestCopied'))),
+                      );
+                    },
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(tr(context, 'copyChatLink')),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                const Text('회원가입 없이 대화할 수 있어요.', textAlign: TextAlign.center),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Text(
                   tr(context, 'guestAutoOpenHint'),
                   textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: guestChatColor,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  icon: const Icon(Icons.link),
-                  label: Text(tr(context, 'guestShare')),
-                  onPressed:
-                      () => showModalBottomSheet<void>(
-                        context: context,
-                        builder:
-                            (sheet) => SafeArea(
-                              child: Wrap(
-                                children: [
-                                  ListTile(
-                                    leading: const Icon(Icons.copy),
-                                    title: Text(tr(context, 'guestCopy')),
-                                    onTap: () async {
-                                      await Clipboard.setData(
-                                        ClipboardData(text: invitationText),
-                                      );
-                                      if (sheet.mounted) Navigator.pop(sheet);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              tr(context, 'guestCopied'),
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(Icons.sms_outlined),
-                                    title: Text(tr(context, 'guestSms')),
-                                    onTap: () async {
-                                      Navigator.pop(sheet);
-                                      final ok =
-                                          sms.guestSmsAvailable
-                                              ? await sms.composeGuestSms(link)
-                                              : await launchUrl(
-                                                Uri(
-                                                  scheme: 'sms',
-                                                  query:
-                                                      'body=${Uri.encodeComponent(invitationText)}',
-                                                ),
-                                                mode:
-                                                    LaunchMode
-                                                        .externalApplication,
-                                              );
-                                      if (!ok && context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              tr(context, 'guestCopyFallback'),
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                      ),
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.search),
-                  label: Text(tr(context, 'findPeople')),
-                  onPressed:
-                      () => Navigator.pushNamed(context, '/newConversation'),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 _GuestNotice(text: tr(context, 'guestMemberNotice')),
                 Text(
                   tr(context, 'guestInviteExpiry'),
-                  style: const TextStyle(fontSize: 12),
+                  style: theme.textTheme.bodySmall,
                 ),
               ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class GuestMemberChat extends StatefulWidget {
@@ -357,10 +379,47 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
     super.dispose();
   }
 
+  bool _endedHere = false, _allowExit = false, _askingName = false;
+  bool get _ended => _endedHere || _room?['status'] == 'ended';
   String get _name =>
-      (_room?['guestName'] as String?)?.isNotEmpty == true
-          ? _room!['guestName'] as String
-          : AppLanguage.instance.text('guestWaiting');
+      (_room?['guestName'] as String? ?? '').isEmpty
+          ? tr(context, 'guestWaiting')
+          : guestListName(context, null, _room?['guestName'] as String?);
+
+  Future<void> _closeFinishedChat() async {
+    if (_askingName || _allowExit || !mounted) return;
+    _askingName = true;
+    try {
+      if (_room?['isOwner'] == true &&
+          (_room?['guestName'] as String? ?? '').isNotEmpty &&
+          FirebaseAuth.instance.currentUser?.uid == _uid) {
+        final name = await showDialog<String>(
+          context: context,
+          barrierColor: const Color(0xAB101827),
+          builder: (_) => const GuestNameDialog(),
+        );
+        if (!mounted) return;
+        if (FirebaseAuth.instance.currentUser?.uid == _uid) {
+          await LocalArchive.instance.nameGuest(
+            _uid,
+            'guest:${widget.id}',
+            name ?? '',
+          );
+        }
+      }
+      if (!mounted) return;
+      setState(() => _allowExit = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true)
+          Navigator.maybePop(context);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'archiveError');
+    } finally {
+      _askingName = false;
+    }
+  }
+
   Future<void> _poll() async {
     if (_polling || !mounted) return;
     _polling = true;
@@ -368,7 +427,7 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
     try {
       final room = await guestApi('read', {'id': widget.id});
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
-      final changed = jsonEncode(room['messages']);
+      final changed = jsonEncode([room['status'], room['messages']]);
       if (changed != _lastSaved) {
         final rows =
             (room['messages'] as List)
@@ -477,6 +536,8 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
     setState(() => _closing = true);
     try {
       await guestApi('end', {'id': widget.id});
+      if (!mounted) return;
+      setState(() => _endedHere = true);
       _timer?.cancel();
       await _poll();
     } catch (e) {
@@ -488,8 +549,7 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
 
   @override
   Widget build(BuildContext context) {
-    final ended = _room?['status'] == 'ended',
-        active = _room?['status'] == 'active';
+    final ended = _ended, active = !ended && _room?['status'] == 'active';
     final rows =
         (_room?['messages'] as List? ?? [])
             .map(
@@ -499,135 +559,142 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
               },
             )
             .toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(_name), const ChatKindBadge(guest: true)],
-        ),
-        actions: [
-          TextButton(
-            onPressed: ended || _closing ? null : _end,
-            child: Text(
-              tr(context, 'guestEnd'),
-              style: const TextStyle(color: guestChatColor),
-            ),
+    return PopScope<void>(
+      canPop: !ended && !_closing || _allowExit,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && ended && !_closing) _closeFinishedChat();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(_name), const ChatKindBadge(guest: true)],
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _GuestNotice(text: tr(context, 'guestMemberNotice')),
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    tr(context, 'currentChats'),
-                    style: const TextStyle(
-                      color: guestChatColor,
-                      fontWeight: FontWeight.bold,
+          actions: [
+            TextButton(
+              onPressed: ended || _closing ? null : _end,
+              child: Text(
+                tr(context, 'guestEnd'),
+                style: const TextStyle(color: guestChatColor),
+              ),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            _GuestNotice(text: tr(context, 'guestMemberNotice')),
+            Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      tr(context, 'currentChats'),
+                      style: const TextStyle(
+                        color: guestChatColor,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed:
-                    () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder:
-                            (_) => SavedChatScreen(
-                              room: 'guest:${widget.id}',
-                              name: _name,
-                              guest: true,
-                            ),
+                TextButton(
+                  onPressed:
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => SavedChatScreen(
+                                room: 'guest:${widget.id}',
+                                name: _name,
+                                guest: true,
+                              ),
+                        ),
                       ),
-                    ),
-                child: Text(tr(context, 'pastChats')),
+                  child: Text(tr(context, 'pastChats')),
+                ),
+              ],
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  tr(context, _error!),
+                  style: const TextStyle(color: Colors.red),
+                ),
               ),
-            ],
-          ),
-          if (_error != null)
+            if (_room == null) const LinearProgressIndicator(),
+            Expanded(
+              child:
+                  ended
+                      ? Center(child: Text(tr(context, 'closedWebNotice')))
+                      : !active
+                      ? Center(child: Text(tr(context, 'guestWaiting')))
+                      : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) {
+                          final message = rows[i];
+                          final source =
+                              message['source'] == 'mn' ? 'mn' : 'ko';
+                          return MessageBubble(
+                            key: ValueKey(message['id']),
+                            senderId: message['sender'] as String,
+                            currentUserId: 'member',
+                            originalText: message['original'] as String,
+                            translatedText:
+                                message['translation'] as String? ?? '',
+                            sourceLang: source,
+                            targetLang: source == 'ko' ? 'mn' : 'ko',
+                            translationStatus: message['status'] as String,
+                            timestamp: DateTime.fromMillisecondsSinceEpoch(
+                              (message['time'] as num).toInt(),
+                            ),
+                          );
+                        },
+                      ),
+            ),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Text(
-                tr(context, _error!),
-                style: const TextStyle(color: Colors.red),
+                tr(context, 'localSavedHint'),
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ),
-          if (_room == null) const LinearProgressIndicator(),
-          Expanded(
-            child:
-                ended
-                    ? Center(child: Text(tr(context, 'guestEnded')))
-                    : !active
-                    ? Center(child: Text(tr(context, 'guestWaiting')))
-                    : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: rows.length,
-                      itemBuilder: (context, i) {
-                        final message = rows[i];
-                        final source = message['source'] == 'mn' ? 'mn' : 'ko';
-                        return MessageBubble(
-                          key: ValueKey(message['id']),
-                          senderId: message['sender'] as String,
-                          currentUserId: 'member',
-                          originalText: message['original'] as String,
-                          translatedText:
-                              message['translation'] as String? ?? '',
-                          sourceLang: source,
-                          targetLang: source == 'ko' ? 'mn' : 'ko',
-                          translationStatus: message['status'] as String,
-                          timestamp: DateTime.fromMillisecondsSinceEpoch(
-                            (message['time'] as num).toInt(),
+            if (active)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _text,
+                          onChanged: (_) => setState(() {}),
+                          minLines: 1,
+                          maxLines: 4,
+                          decoration: InputDecoration(
+                            hintText: tr(context, 'message'),
+                            counterText: '${_text.text.runes.length}/50',
                           ),
-                        );
-                      },
-                    ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              tr(context, 'localSavedHint'),
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ),
-          if (active)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _text,
-                        onChanged: (_) => setState(() {}),
-                        minLines: 1,
-                        maxLines: 4,
-                        decoration: InputDecoration(
-                          hintText: tr(context, 'message'),
-                          counterText: '${_text.text.runes.length}/50',
                         ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed:
-                          _sending ||
-                                  _text.text.trim().isEmpty ||
-                                  _text.text.runes.length > 50
-                              ? null
-                              : _send,
-                      icon: const Icon(Icons.send, color: guestChatColor),
-                    ),
-                  ],
+                      IconButton(
+                        onPressed:
+                            _sending ||
+                                    _text.text.trim().isEmpty ||
+                                    _text.text.runes.length > 50
+                                ? null
+                                : _send,
+                        icon: const Icon(Icons.send, color: guestChatColor),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

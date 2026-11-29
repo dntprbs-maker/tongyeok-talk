@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>통역톡 · 비회원 손님</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>통역톡 · 웹 대화</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f5f9f9;color:#172b2b;font:17px/1.6 system-ui,sans-serif}main{max-width:620px;margin:auto;background:white;min-height:100dvh;display:flex;flex-direction:column}header{padding:18px 20px;border-bottom:1px solid #e4eded;display:flex;align-items:center;gap:12px}h1{font-size:23px;margin:0;flex:1}.badge{color:#176d68;background:#e3f3ef;border:1px solid #b2d6ce;padding:3px 9px;border-radius:8px;font-size:13px}.notice{background:#edf7f4;border-radius:12px;margin:14px 16px;padding:14px;color:#255c55}.notice p{margin:4px 0}#messages{flex:1;padding:4px 16px 16px;overflow-wrap:anywhere}.bubble{max-width:85%;background:#f1f3f5;border-radius:16px;padding:12px 15px;margin:12px 0;white-space:pre-wrap}.mine{margin-left:auto;background:#207b72;color:white}.small{font-size:13px;opacity:.8}.error{color:#a12929;padding:0 16px}form{padding:14px 16px;border-top:1px solid #e2eded;background:white;position:sticky;bottom:0;display:flex;gap:8px;align-items:end}textarea,input{font:inherit;border:1px solid #c5d7d1;border-radius:12px;padding:12px;width:100%;background:white}textarea{resize:none;min-height:52px;max-height:150px}button{font:inherit;cursor:pointer;background:#207b72;color:white;border:0;border-radius:12px;padding:11px 16px}button:disabled{opacity:.45;cursor:default}.plain{background:transparent;color:#207b72;padding:4px;font-size:14px}#entry{padding:8px 20px}#entry button{width:100%;margin:14px 0}#entry label{display:block}.hidden{display:none!important}#ended{padding:24px}#count{text-align:right}.input-wrap{flex:1}label.accept{display:flex;gap:10px;font-size:15px;margin-top:12px}.accept input{width:22px;flex-shrink:0}
 .brand-icon{display:block;flex:none;border-radius:9px}
 #entry{padding:22px 20px 24px;word-break:keep-all;overflow-wrap:anywhere}
@@ -20,34 +20,36 @@
     <h1>통역톡</h1>
     <button id="end" class="plain hidden">대화 종료</button>
   </header>
-  <section id="entry" aria-labelledby="entry-title">
-    <h2 id="entry-title">가입 없이 번역 대화에 참여하세요</h2>
-    <p class="entry-intro">한국어로 쓰면 상대방에게 몽골어로 전달돼요.</p>
-    <label for="name">대화에 표시할 이름</label>
-    <input id="name" maxlength="30" autocomplete="off" placeholder="이름 또는 별명">
-    <label class="accept"><input id="accept" type="checkbox" aria-describedby="guest-rules">아래 안내를 읽고 동의합니다.</label>
-    <button id="join" disabled>동의하고 대화 시작</button>
-    <aside id="guest-rules" class="entry-rules" aria-label="대화 안내">
-      <h3>대화 안내</h3>
-      <ul>
-        <li>대화가 끝나면 비회원은 기록을 다시 볼 수 없어요.</li>
-        <li>대화 기록은 초대한 회원의 휴대폰에 남아요.</li>
-        <li>번역비는 초대한 회원이 부담해요.</li>
-        <li>링크는 한 사람만 사용할 수 있고, 발급 후 24시간 동안 유효해요.</li>
-      </ul>
-    </aside>
+  <section id="entry" class="notice" aria-live="polite">
+    <span id="connecting">대화에 연결하고 있어요…</span>
+    <button type="button" id="retry" class="hidden">다시 연결</button>
   </section>
+  <aside id="rules" class="entry-rules hidden"><strong>대화 안내</strong>
+    <ul><li>한국어로 쓰면 상대방에게 몽골어로 전달돼요.</li>
+    <li>대화가 끝나면 손님은 기록을 다시 볼 수 없어요. 초대한 분의 휴대폰에는 대화가 남아요.</li>
+    <li>번역권은 초대한 분이 사용해요.</li><li>이미 통역톡 회원이라면 앱에서 상대방 번호를 검색해 새 대화를 시작할 수 있어요.</li></ul>
+  </aside>
 <div id="title" class="notice hidden"></div><div id="error" class="error" role="alert"></div><div id="messages" class="hidden" aria-live="polite"></div>
 <section id="ended" class="hidden"><h2>대화가 종료되었습니다</h2><p>지난 대화는 다시 볼 수 없습니다. 다시 대화하려면 회원에게 새 초대를 요청해 주세요.</p></section>
-<form id="send" class="hidden"><div class="input-wrap"><textarea id="text" rows="1" placeholder="메시지 입력" aria-label="메시지 입력"></textarea><div id="count" class="small">0/50</div></div><button id="sendButton" disabled>전송</button></form></main>
+<form id="send" class="hidden"><div class="input-wrap"><textarea id="text" rows="1" placeholder="한국어로 입력하세요" aria-label="한국어로 입력하세요"></textarea><div id="count" class="small">0/50</div></div><button id="sendButton" disabled>전송</button></form></main>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const root='';const id=new URLSearchParams(location.search).get('room');const params=new URLSearchParams(location.hash.slice(1));let invite=params.get('invite');let token=null,timer=null,busy=false,closed=false;
 const storageKey='tt-active-guest-'+id;
-try{token=sessionStorage.getItem(storageKey);}catch{}
-history.replaceState(null,'',location.pathname+location.search); // secret never stays in URL/history/referrer
+const pendingKey=storageKey+'-opening';
+let claim=null;
+function forgetPending(){try{sessionStorage.removeItem(pendingKey);}catch{}}
+try {
+  token=sessionStorage.getItem(storageKey);
+  const pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');
+  if(pending && (!invite || pending.invite===invite)){invite=pending.invite;claim=pending.claim;}
+} catch {}
+if(invite&&!claim) claim=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+if(invite){
+  try {sessionStorage.setItem(pendingKey,JSON.stringify({invite,claim}));history.replaceState(null,'',location.pathname+location.search);} catch {}
+}
 function fail(e){$('error').textContent=({no_credit:'초대한 회원의 번역권이 부족합니다.',rate_limited:'잠시 후 다시 보내 주세요.',session_closed:'종료되었거나 사용할 수 없는 초대입니다.',session_limit:'이 대화의 메시지 한도에 도달했습니다.',unauthenticated:'초대를 다시 확인해 주세요.'})[e.message]||'연결하지 못했습니다. 잠시 후 다시 시도해 주세요.';}
 async function api(action,body){const r=await fetch(root+'/guest-api/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})},body:JSON.stringify({id,...body}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});const data=await r.json();if(!r.ok)throw Error(data.error||'network');return data;}
-function finish(){closed=true;clearTimeout(timer);token=null;invite=null;try{sessionStorage.removeItem(storageKey);}catch{}$('messages').replaceChildren();for(const x of ['entry','messages','title','send','end'])$(x).classList.add('hidden');$('ended').classList.remove('hidden');$('error').textContent='';}
+function finish(){closed=true;clearTimeout(timer);forgetPending();token=null;invite=null;try{sessionStorage.removeItem(storageKey);}catch{}$('messages').replaceChildren();for(const x of ['entry','rules','messages','title','send','end'])$(x).classList.add('hidden');$('ended').classList.remove('hidden');$('error').textContent='';}
 let renderedMessages='';
 const expandedMessages=new Set();
 function renderMessages(messages){
@@ -93,12 +95,28 @@ function renderMessages(messages){
  if(nearBottom)scrollTo(0,document.body.scrollHeight);
 }
 async function poll(){if(closed)return;try{const data=await api('read',{});if(data.status!=='active'){finish();return;}$('title').textContent=data.ownerName+'님과 대화';$('title').classList.remove('hidden');renderMessages(data.messages);$('error').textContent='';}catch(e){if(['session_closed','unauthenticated'].includes(e.message)){finish();return;}fail(e);}timer=setTimeout(poll,4000);}
-function showChat(){$('entry').classList.add('hidden');for(const x of ['messages','send','end'])$(x).classList.remove('hidden');poll();}
-$('accept').onchange=()=>{$('join').disabled=!$('accept').checked;};
-$('join').onclick=async()=>{if(busy)return;busy=true;$('join').disabled=true;try{const data=await api('join',{secret:invite,name:$('name').value,confirmed:$('accept').checked});token=data.token;invite=null;try{sessionStorage.setItem(storageKey,token);}catch{}showChat();}catch(e){fail(e);}finally{busy=false;$('join').disabled=!$('accept').checked;}};
+function showChat(){$('entry').classList.add('hidden');for(const x of ['rules','messages','send','end'])$(x).classList.remove('hidden');poll();}
+async function enter(){
+  if(busy||closed||token||document.visibilityState!=='visible'||document.prerendering)return;
+  busy=true;$('retry').classList.add('hidden');$('connecting').textContent='대화에 연결하고 있어요…';$('error').textContent='';
+  try {
+    const result=await api('enter',{secret:invite,claim});
+    token=result.token;
+    try{sessionStorage.setItem(storageKey,token);forgetPending();history.replaceState(null,'',location.pathname+location.search);}catch{}
+    invite=null;claim=null;document.removeEventListener('visibilitychange',enter);showChat();
+  }catch(e){
+    if(['session_closed','invalid_request'].includes(e.message)){finish();fail(e);}
+    else{fail(e);$('connecting').textContent='연결이 끊겼어요.';$('retry').classList.remove('hidden');}
+  }finally{busy=false;}
+}
+$('retry').onclick=enter;
 $('text').oninput=()=>{const n=[...$('text').value].length;$('count').textContent=n+'/50';$('sendButton').disabled=busy||n>50||!$('text').value.trim();};
 let pendingId=null,pendingText=null;
 $('send').onsubmit=async e=>{e.preventDefault();if(busy||closed)return;const text=$('text').value;if(!text.trim()||[...text].length>50)return;if(pendingText!==text){pendingId=crypto.randomUUID();pendingText=text;}busy=true;$('text').oninput();try{await api('send',{messageId:pendingId,text});pendingId=null;pendingText=null;$('text').value='';clearTimeout(timer);await poll();}catch(e){if(e.message==='session_closed')finish();else fail(e);}finally{busy=false;$('text').oninput();}};
 $('end').onclick=async()=>{if(!confirm('대화를 종료할까요? 종료 후 지난 대화는 다시 볼 수 없습니다.'))return;try{await api('end',{});finish();}catch(e){fail(e);}};
-if(!/^[a-f0-9]{40}$/.test(id||'')){fail(Error('session_closed'));$('join').disabled=true;}else if(token){showChat();}else if(!invite){finish();}
+if(!/^[a-f0-9]{40}$/.test(id||'')){finish();}else if(token){showChat();}else if(!invite){finish();}else{
+ document.addEventListener('visibilitychange',enter);
+ document.addEventListener('prerenderingchange',enter,{once:true});
+ enter();
+}
 })();</script></html>

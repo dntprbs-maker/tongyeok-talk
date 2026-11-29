@@ -61,7 +61,13 @@ class _PhoneSearchFormatter extends TextInputFormatter {
 }
 
 class NewConversationScreen extends StatefulWidget {
-  const NewConversationScreen({super.key});
+  final bool smsSearch;
+  final bool allowGuest;
+  const NewConversationScreen({
+    super.key,
+    this.smsSearch = false,
+    this.allowGuest = true,
+  });
   @override
   State<NewConversationScreen> createState() => _NewConversationScreenState();
 }
@@ -193,17 +199,12 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
               onChanged: _busy ? null : (v) => setState(() => _group = v),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.qr_code_2),
-              label: Text(tr(context, 'guestInvite')),
-              onPressed:
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const GuestInviteScreen(),
-                    ),
-                  ),
-            ),
+            if (!widget.smsSearch && widget.allowGuest)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(tr(context, 'guestInvite')),
+                onPressed: () => showGuestInvite(context),
+              ),
             const SizedBox(height: 20),
             ExcludeSemantics(
               child: Text(
@@ -217,6 +218,9 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
               child: TextField(
                 key: const ValueKey('search-phone'),
                 controller: _phone,
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
                 autofocus:
                     kIsWeb || defaultTargetPlatform != TargetPlatform.android,
                 inputFormatters: const [_PhoneSearchFormatter()],
@@ -252,6 +256,20 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
                   tr(context, _error!),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              ),
+            if (widget.smsSearch &&
+                widget.allowGuest &&
+                !_group &&
+                _error == 'userNotFound')
+              FilledButton.icon(
+                icon: const Icon(Icons.sms_outlined),
+                label: Text(tr(context, 'sendChatLink')),
+                onPressed:
+                    () => showGuestInvite(
+                      context,
+                      smsOnly: true,
+                      recipient: _phone.text,
+                    ),
               ),
             if (_group) ...[
               const SizedBox(height: 20),
