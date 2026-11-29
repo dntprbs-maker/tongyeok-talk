@@ -332,7 +332,7 @@ const Map<String, List<String>> messages = {
   'chats': ['대화', 'Чат'],
   'newChat': ['새 대화', 'Шинэ чат'],
   'settings': ['설정', 'Тохиргоо'],
-  'contactAliasEdit': ['상대방 별칭 설정', 'Харилцагчийн хоч нэр'],
+  'contactAliasEdit': ['이름 바꾸기', 'Нэр солих'],
   'contactNamesSettings': ['주소록 이름 표시', 'Харилцах жагсаалтын нэр'],
   'contactNamesOptional': [
     '원하는 항목만 켜세요. 둘 다 꺼도 대화할 수 있어요.',
@@ -359,7 +359,7 @@ const Map<String, List<String>> messages = {
   'contactNamesClear': ['주소록 연결 해제', 'Харилцах жагсаалтын холбоосыг арилгах'],
   'contactAlias': ['별칭', 'Хоч нэр'],
   'contactAliasOriginal': ['원래 이름　{name}', 'Жинхэнэ нэр　{name}'],
-  'contactAliasPrivate': ['별칭은 내 화면에만 보입니다.', 'Хоч нэр зөвхөн танд харагдана.'],
+  'contactAliasPrivate': ['내 화면에만 보이는 이름이에요.', 'Энэ нэр зөвхөн таны дэлгэц дээр харагдана.'],
   'contactAliasRemove': ['별칭 지우기', 'Хоч нэр арилгах'],
   'contactAliasSave': ['저장', 'Хадгалах'],
   'contactAliasInvalid': [
