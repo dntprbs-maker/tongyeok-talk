@@ -12,6 +12,10 @@ import 'chat_kind.dart';
 
 class PastChats extends StatefulWidget {
   const PastChats({super.key});
+
+  static SavedChatScreen openResult(Map<String, dynamic> row, String name) =>
+      SavedChatScreen(room: row['room'] as String, name: name, guest: row['guest'] == true);
+
   @override
   State<PastChats> createState() => _PastChatsState();
 }
@@ -108,11 +112,7 @@ class _PastChatsState extends State<PastChats> {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (_) => SavedChatScreen(
-                        room: row['room'] as String,
-                        name: name,
-                        guest: guest,
-                      ),
+                      builder: (_) => PastChats.openResult(row, name),
                     ),
                   ),
                 );
@@ -164,7 +164,7 @@ class SavedChatScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              tr(context, closed ? 'closedWebNotice' : 'savedReadOnly'),
+              tr(context, 'savedReadOnly'),
             ),
           ),
         Expanded(
