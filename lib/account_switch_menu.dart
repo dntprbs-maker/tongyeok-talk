@@ -10,6 +10,7 @@ class AccountSwitchMenu extends StatelessWidget {
     required this.tooltip,
     required this.onSelected,
     this.enabled = true,
+    this.displayUid,
   });
 
   final String selected;
@@ -17,14 +18,27 @@ class AccountSwitchMenu extends StatelessWidget {
   final String tooltip;
   final ValueChanged<String> onSelected;
   final bool enabled;
+  final String? displayUid;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     enabled: enabled,
     tooltip: tooltip,
-    onSelected: onSelected,
+    onSelected: (value) {
+      final uid = displayUid;
+      if (uid != null && value.startsWith('display/')) {
+        LanguageScope.of(context).selectDisplayLanguage(uid, value.substring(8));
+      } else {
+        onSelected(value);
+      }
+    },
     itemBuilder:
         (_) => [
+          if (displayUid != null)
+            PopupMenuItem<String>(
+              enabled: false,
+              child: Text(tr(context, 'qaSwitch')),
+            ),
           for (final item in labels.entries)
             PopupMenuItem(
               value: item.key,
@@ -39,6 +53,27 @@ class AccountSwitchMenu extends StatelessWidget {
                 ],
               ),
             ),
+          if (displayUid != null) ...[
+            const PopupMenuDivider(),
+            PopupMenuItem<String>(
+              enabled: false,
+              child: Text(tr(context, 'interfaceLanguage')),
+            ),
+            for (final entry in const {'ko': '한국어', 'mn': 'Монгол хэл'}.entries)
+              PopupMenuItem<String>(
+                value: 'display/${entry.key}',
+                enabled: AppLanguage.instance.displayLanguageAccount == displayUid,
+                child: Row(children: [
+                  Icon(
+                    AppLanguage.instance.displayCode == entry.key
+                        ? Icons.check : Icons.language,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(entry.value),
+                ]),
+              ),
+          ],
         ],
     child: Material(
       elevation: 3,

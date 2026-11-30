@@ -9,6 +9,8 @@ import 'app_language.dart';
 import 'account_switch_menu.dart';
 import 'movable_chat_switcher.dart';
 import 'push_service.dart';
+import 'qa_device_login.dart';
+import 'qa_preview_access.dart';
 import 'session_sign_out.dart';
 import 'settings_screen.dart';
 
@@ -210,17 +212,35 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
   Widget build(BuildContext context) => FutureBuilder<String?>(
     future: _role,
     builder: (context, snapshot) {
-      final role = snapshot.data;
+      final language = widget.movable
+          ? qaPreviewAccess.languageFor(Uri.base, widget.user.uid)
+          : null;
+      final role = snapshot.data ?? switch (language) {
+        'ko' => 'korean',
+        'mn' => 'mongolian',
+        _ => null,
+      };
       if (role == null) return const SizedBox.shrink();
+      final passwordSwitch = language != null && snapshot.data == null;
       final menu = AccountSwitchMenu(
-        enabled: !_busy,
+        enabled: !_busy && snapshot.connectionState == ConnectionState.done,
         selected: role,
         labels: {
-          for (final target in ['korean', 'mongolian', 'administrator'])
+          for (final target in ['korean', 'mongolian', if (!passwordSwitch) 'administrator'])
             target: _label(target),
         },
         tooltip: tr(context, 'qaSwitch'),
-        onSelected: (target) => _select(role, target),
+        displayUid: language == null ? null : widget.user.uid,
+        onSelected: (target) {
+          if (!passwordSwitch) {
+            _select(role, target);
+          } else if (target != role) {
+            openQaDeviceLogin(
+              context, target == 'korean' ? 'ko' : 'mn',
+              sourceUid: widget.user.uid,
+            );
+          }
+        },
       );
       return widget.movable ? MovableChatSwitcher(child: menu) : menu;
     },

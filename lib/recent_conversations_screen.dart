@@ -22,6 +22,7 @@ import 'reward_ads_screen.dart';
 import 'reward_platform.dart' as reward_platform;
 import 'guest_rooms_list.dart';
 import 'qa_account_switcher.dart';
+import 'qa_preview_access.dart';
 import 'account_switch_menu.dart';
 import 'brand.dart';
 import 'contact_aliases.dart';
@@ -143,7 +144,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         final profile = snapshot.data();
         final language = profile?['preferredLanguage'];
         _registeredLanguage = language as String?;
-        if (profile?['canPickDisplayLanguage'] == true &&
+        if ((profile?['canPickDisplayLanguage'] == true ||
+                qaPreviewAccess.languageFor(Uri.base, currentUser.uid) != null) &&
             (language == 'Korean' || language == 'Mongolian')) {
           AppLanguage.instance.useAccountLanguage(
             currentUser.uid,
@@ -603,7 +605,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         right: 12,
         top: 8,
         bottom: ChatStartBar.clearance(_startButtonHeight),
-        child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid
+        child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid &&
+              qaPreviewAccess.languageFor(Uri.base, currentUser.uid) == null
             ? MovableChatSwitcher(child: DisplayLanguageSwitcher(uid: currentUser.uid))
             : QaAccountSwitcher(user: currentUser, movable: true),
       ),
