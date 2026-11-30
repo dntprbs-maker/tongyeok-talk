@@ -1,5 +1,8 @@
 {
-  "functions": [{"source": "functions-mobile-auth", "codebase": "mobile-auth"}],
+  "functions": [
+    {"source": "functions-mobile-auth", "codebase": "mobile-auth"},
+    {"source": "functions", "codebase": "ad-rewards", "runtime": "nodejs22"}
+  ],
   "hosting": {
     "site": "tongyeok-talk-lab-20261024",
     "public": "hosting",
