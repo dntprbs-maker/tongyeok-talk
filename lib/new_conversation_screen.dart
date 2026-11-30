@@ -34,9 +34,10 @@ class _PhoneSearchFormatter extends TextInputFormatter {
     if (input.isEmpty || (oldValue.text == _mobilePrefix && input == '010')) {
       return _emptyPhone;
     }
-    final suffix = input.startsWith(_mobilePrefix)
-        ? input.substring(_mobilePrefix.length)
-        : input;
+    final suffix =
+        input.startsWith(_mobilePrefix)
+            ? input.substring(_mobilePrefix.length)
+            : input;
     final digits = suffix.replaceAll('-', '');
     final String formatted;
     if (digits.length == 11 && digits.startsWith('010')) {
@@ -63,10 +64,12 @@ class _PhoneSearchFormatter extends TextInputFormatter {
 class NewConversationScreen extends StatefulWidget {
   final bool smsSearch;
   final bool allowGuest;
+  final bool directSms;
   const NewConversationScreen({
     super.key,
     this.smsSearch = false,
     this.allowGuest = true,
+    this.directSms = false,
   });
   @override
   State<NewConversationScreen> createState() => _NewConversationScreenState();
@@ -98,11 +101,18 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         setState(() => _error = 'maxParticipants');
         return;
       }
-      final user = await AuthService().findByPhone(
-        PhoneIdentity.parseSearch(_phone.text),
-      );
+      final phone = PhoneIdentity.parseSearch(_phone.text);
+      if (widget.directSms) {
+        await showGuestInvite(context, smsOnly: true, recipient: phone.e164);
+        return;
+      }
+      final user = await AuthService().findByPhone(phone);
       if (!mounted) return;
       if (user == null) {
+        if (widget.smsSearch && widget.allowGuest && !_group) {
+          await showGuestInvite(context, smsOnly: true, recipient: phone.e164);
+          return;
+        }
         setState(() => _error = 'userNotFound');
         return;
       }
@@ -126,8 +136,11 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute<void>(
-              builder: (_) =>
-                  ChatScreen(conversationId: cid, otherUserName: _name(user)),
+              builder:
+                  (_) => ChatScreen(
+                    conversationId: cid,
+                    otherUserName: _name(user),
+                  ),
             ),
           );
         }
@@ -168,8 +181,8 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
-            builder: (_) =>
-                ChatScreen(conversationId: room.id, otherUserName: name),
+            builder:
+                (_) => ChatScreen(conversationId: room.id, otherUserName: name),
           ),
         );
       }
@@ -182,19 +195,23 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'newChat'))),
+    appBar: AppBar(
+      title: Text(tr(context, widget.directSms ? 'sendChatLink' : 'newChat')),
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr(context, 'groupChat')),
-              value: _group,
-              onChanged: _busy ? null : (v) => setState(() => _group = v),
-            ),
+            if (widget.directSms) Text(tr(context, 'chatSmsNotice')),
+            if (!widget.directSms)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr(context, 'groupChat')),
+                value: _group,
+                onChanged: _busy ? null : (v) => setState(() => _group = v),
+              ),
             const SizedBox(height: 16),
             if (!widget.smsSearch && widget.allowGuest)
               OutlinedButton.icon(
@@ -244,7 +261,16 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _busy ? null : _find,
-              child: Text(tr(context, _group ? 'addParticipant' : 'startChat')),
+              child: Text(
+                tr(
+                  context,
+                  widget.directSms
+                      ? 'sendChatLink'
+                      : _group
+                      ? 'addParticipant'
+                      : 'startChat',
+                ),
+              ),
             ),
             if (_error != null)
               Padding(
@@ -254,38 +280,27 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (widget.smsSearch &&
-                widget.allowGuest &&
-                !_group &&
-                _error == 'userNotFound')
-              FilledButton.icon(
-                icon: const Icon(Icons.sms_outlined),
-                label: Text(tr(context, 'sendChatLink')),
-                onPressed: () => showGuestInvite(
-                  context,
-                  smsOnly: true,
-                  recipient: _phone.text,
-                ),
-              ),
             if (_group) ...[
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _selected
-                    .map(
-                      (u) => InputChip(
-                        label: Text(_name(u)),
-                        deleteButtonTooltipMessage: tr(
-                          context,
-                          'removeParticipant',
-                        ),
-                        onDeleted: _busy
-                            ? null
-                            : () => setState(() => _selected.remove(u)),
-                      ),
-                    )
-                    .toList(),
+                children:
+                    _selected
+                        .map(
+                          (u) => InputChip(
+                            label: Text(_name(u)),
+                            deleteButtonTooltipMessage: tr(
+                              context,
+                              'removeParticipant',
+                            ),
+                            onDeleted:
+                                _busy
+                                    ? null
+                                    : () => setState(() => _selected.remove(u)),
+                          ),
+                        )
+                        .toList(),
               ),
               if (_selected.isNotEmpty)
                 Padding(

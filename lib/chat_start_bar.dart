@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'app_language.dart';
 import 'chat_menu_dialog.dart';
 
-enum ChatStartMethod { qr, sms }
+enum ChatStartMethod { qr, search, sms }
 
 class ChatStartBar extends StatelessWidget {
   const ChatStartBar({
@@ -65,30 +65,64 @@ class ChatStartBar extends StatelessWidget {
 Future<ChatStartMethod?> chooseChatStart(BuildContext context) {
   return showDialog<ChatStartMethod>(
     context: context,
-    barrierColor: const Color(0xAB101827),
+    barrierColor: const Color(0xE6101827),
     builder: (dialogContext) {
       return ChatMenuDialog(
         title: tr(dialogContext, 'startChat'),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.qr_code_2),
-              title: Text(tr(dialogContext, 'startWithQr')),
-              minVerticalPadding: 16,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              onTap: () => Navigator.of(dialogContext).pop(ChatStartMethod.qr),
+            _startOption(
+              dialogContext,
+              Icons.qr_code_2,
+              'showChatQr',
+              'showChatQrHint',
+              ChatStartMethod.qr,
             ),
-            ListTile(
-              leading: const Icon(Icons.sms_outlined),
-              title: Text(tr(dialogContext, 'startWithSms')),
-              minVerticalPadding: 16,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              onTap: () => Navigator.of(dialogContext).pop(ChatStartMethod.sms),
+            const SizedBox(height: 8),
+            _startOption(
+              dialogContext,
+              Icons.search,
+              'findChatContact',
+              'findChatContactHint',
+              ChatStartMethod.search,
+            ),
+            const SizedBox(height: 8),
+            _startOption(
+              dialogContext,
+              Icons.sms_outlined,
+              'sendChatLink',
+              'sendChatLinkHint',
+              ChatStartMethod.sms,
             ),
           ],
         ),
       );
     },
+  );
+}
+
+Widget _startOption(
+  BuildContext context,
+  IconData icon,
+  String title,
+  String description,
+  ChatStartMethod method,
+) {
+  final colors = Theme.of(context).colorScheme;
+  return Material(
+    color: colors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(color: colors.outlineVariant),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: Icon(icon, color: colors.primary),
+      title: Text(tr(context, title)),
+      subtitle: Text(tr(context, description)),
+      minVerticalPadding: 12,
+      onTap: () => Navigator.of(context).pop(method),
+    ),
   );
 }

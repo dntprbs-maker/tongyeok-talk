@@ -28,11 +28,12 @@ import 'read_receipts.dart';
 const _guestBackendOverride = String.fromEnvironment('TONGYEOK_GUEST_BACKEND');
 const _legacyGuestBackend =
     'https://asia-northeast3-tongyeok-talk-lab-20261024.cloudfunctions.net/rewardApi';
-String get guestBackend => _guestBackendOverride.isNotEmpty
-    ? _guestBackendOverride
-    : kIsWeb
-    ? Uri.base.origin
-    : _legacyGuestBackend;
+String get guestBackend =>
+    _guestBackendOverride.isNotEmpty
+        ? _guestBackendOverride
+        : kIsWeb
+        ? Uri.base.origin
+        : _legacyGuestBackend;
 Future<Map<String, dynamic>> guestApi(
   String action,
   Map<String, dynamic> body,
@@ -72,14 +73,14 @@ DateTime? joinedGuestRoomExpiry(Map<String, dynamic>? room) {
 
 String guestError(Object error) =>
     error is StateError && error.message == 'no_credit'
-    ? 'creditNoBalance'
-    : error is StateError && error.message == 'mongolian_member_required'
-    ? 'guestPayerRequired'
-    : error is StateError && error.message == 'session_closed'
-    ? 'guestEnded'
-    : error is StateError && error.message == 'pilot_only'
-    ? 'guestPilotOnly'
-    : 'guestConnectionError';
+        ? 'creditNoBalance'
+        : error is StateError && error.message == 'mongolian_member_required'
+        ? 'guestPayerRequired'
+        : error is StateError && error.message == 'session_closed'
+        ? 'guestEnded'
+        : error is StateError && error.message == 'pilot_only'
+        ? 'guestPilotOnly'
+        : 'guestConnectionError';
 
 Future<void> showGuestInvite(
   BuildContext context, {
@@ -145,11 +146,11 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
             final room = snapshot.data();
             _joinedRoomExpiry =
                 !snapshot.metadata.isFromCache &&
-                    !snapshot.metadata.hasPendingWrites &&
-                    room?['owner'] == ownerUid &&
-                    room?['joinedAt'] is Timestamp
-                ? joinedGuestRoomExpiry(room)
-                : null;
+                        !snapshot.metadata.hasPendingWrites &&
+                        room?['owner'] == ownerUid &&
+                        room?['joinedAt'] is Timestamp
+                    ? joinedGuestRoomExpiry(room)
+                    : null;
             _openJoinedChat();
           },
           onError: (Object _) {
@@ -190,11 +191,12 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
       if (invite == null || snapshot.hasError) {
         return ChatMenuDialog(
           title: tr(context, widget.smsOnly ? 'startWithSms' : 'startWithQr'),
-          child: snapshot.hasError
-              ? Text(tr(context, guestError(snapshot.error!)))
-              : LinearProgressIndicator(
-                  semanticsLabel: tr(context, 'guestInviteLoading'),
-                ),
+          child:
+              snapshot.hasError
+                  ? Text(tr(context, guestError(snapshot.error!)))
+                  : LinearProgressIndicator(
+                    semanticsLabel: tr(context, 'guestInviteLoading'),
+                  ),
         );
       }
       final origin = guestBackend;
@@ -207,7 +209,7 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
             scheme: 'sms',
             path: widget.recipient?.replaceAll('-', ''),
             query:
-                'body=${Uri.encodeComponent("통역톡 대화 초대입니다. 링크를 열고 한국어로 대화해 주세요.\n$link")}',
+                'body=${Uri.encodeComponent("링크를 누르면 저와 한국어로 대화하실 수 있습니다.\n\n$link")}',
           ),
           mode: LaunchMode.externalApplication,
         );
@@ -227,15 +229,34 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
       title: tr(context, smsOnly ? 'startWithSms' : 'startWithQr'),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final double qrSize = constraints.hasBoundedWidth
-              ? (constraints.maxWidth - 32).clamp(1.0, 220.0).toDouble()
-              : 220.0;
+          final double qrSize =
+              constraints.hasBoundedWidth
+                  ? (constraints.maxWidth - 32).clamp(1.0, 220.0).toDouble()
+                  : 220.0;
           return SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!smsOnly) ...[
+                  Text.rich(
+                    const TextSpan(
+                      children: [
+                        TextSpan(text: '이 QR코드를 찍으면\n저와 '),
+                        TextSpan(
+                          text: '한국어로',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF214EB3),
+                          ),
+                        ),
+                        TextSpan(text: '\n카카오톡처럼 대화할 수 있습니다.'),
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 14),
                   Center(
                     child: Container(
                       padding: const EdgeInsets.all(16),
@@ -255,20 +276,6 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '카메라로 QR을 찍어 주세요.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '한국어로 대화할 수 있어요.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                 ],
                 if (smsOnly &&
@@ -276,9 +283,10 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                     widget.recipient != null) ...[
                   Text(tr(context, 'pasteGuestRecipient')),
                   TextButton.icon(
-                    onPressed: () => Clipboard.setData(
-                      ClipboardData(text: widget.recipient!),
-                    ),
+                    onPressed:
+                        () => Clipboard.setData(
+                          ClipboardData(text: widget.recipient!),
+                        ),
                     icon: const Icon(Icons.copy),
                     label: Text(
                       '${tr(context, 'copyGuestRecipient')}  ${widget.recipient}',
@@ -376,9 +384,10 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
 
   bool _endedHere = false, _allowExit = false, _askingName = false;
   bool get _ended => _endedHere || _room?['status'] == 'ended';
-  String get _name => (_room?['guestName'] as String? ?? '').isEmpty
-      ? tr(context, 'guestWaiting')
-      : guestListName(context, null, _room?['guestName'] as String?);
+  String get _name =>
+      (_room?['guestName'] as String? ?? '').isEmpty
+          ? tr(context, 'guestWaiting')
+          : guestListName(context, null, _room?['guestName'] as String?);
 
   Future<void> _closeFinishedChat() async {
     if (_askingName || _allowExit || !mounted) return;
@@ -423,14 +432,15 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
       final changed = jsonEncode([room['status'], room['messages']]);
       if (changed != _lastSaved) {
-        final rows = (room['messages'] as List)
-            .map(
-              (m) => <String, dynamic>{
-                ...Map<String, dynamic>.from(m as Map),
-                'mine': m['sender'] == 'member',
-              },
-            )
-            .toList();
+        final rows =
+            (room['messages'] as List)
+                .map(
+                  (m) => <String, dynamic>{
+                    ...Map<String, dynamic>.from(m as Map),
+                    'mine': m['sender'] == 'member',
+                  },
+                )
+                .toList();
         if (rows.isNotEmpty) {
           await LocalArchive.instance.save(
             _uid,
@@ -480,10 +490,12 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
     final value = _text.text;
     if (_sendText != value) {
       _sendText = value;
-      _sendId = List.generate(
-        16,
-        (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
-      ).join();
+      _sendId =
+          List.generate(
+            16,
+            (_) =>
+                Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ).join();
     }
     setState(() => _sending = true);
     try {
@@ -507,20 +519,21 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
   Future<void> _end() async {
     final accepted = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr(context, 'guestEnd')),
-        content: Text(tr(context, 'guestEndConfirm')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr(context, 'cancel')),
+      builder:
+          (context) => AlertDialog(
+            title: Text(tr(context, 'guestEnd')),
+            content: Text(tr(context, 'guestEndConfirm')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(tr(context, 'cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(tr(context, 'guestEnd')),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr(context, 'guestEnd')),
-          ),
-        ],
-      ),
     );
     if (accepted != true || !mounted) return;
     setState(() => _closing = true);
@@ -540,14 +553,15 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
   @override
   Widget build(BuildContext context) {
     final ended = _ended, active = !ended && _room?['status'] == 'active';
-    final rows = (_room?['messages'] as List? ?? [])
-        .map(
-          (m) => <String, dynamic>{
-            ...Map<String, dynamic>.from(m as Map),
-            'mine': m['sender'] == 'member',
-          },
-        )
-        .toList();
+    final rows =
+        (_room?['messages'] as List? ?? [])
+            .map(
+              (m) => <String, dynamic>{
+                ...Map<String, dynamic>.from(m as Map),
+                'mine': m['sender'] == 'member',
+              },
+            )
+            .toList();
     return PopScope<void>(
       canPop: !ended && !_closing || _allowExit,
       onPopInvokedWithResult: (popped, _) {
@@ -587,16 +601,18 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => SavedChatScreen(
-                        room: 'guest:${widget.id}',
-                        name: _name,
-                        guest: true,
+                  onPressed:
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => SavedChatScreen(
+                                room: 'guest:${widget.id}',
+                                name: _name,
+                                guest: true,
+                              ),
+                        ),
                       ),
-                    ),
-                  ),
                   child: Text(tr(context, 'pastChats')),
                 ),
               ],
@@ -611,33 +627,35 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
               ),
             if (_room == null) const LinearProgressIndicator(),
             Expanded(
-              child: ended
-                  ? Center(child: Text(tr(context, 'closedWebNotice')))
-                  : !active
-                  ? Center(child: Text(tr(context, 'guestWaiting')))
-                  : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: rows.length,
-                      itemBuilder: (context, i) {
-                        final message = rows[i];
-                        final source = message['source'] == 'mn' ? 'mn' : 'ko';
-                        return MessageBubble(
-                          key: ValueKey(message['id']),
-                          senderId: message['sender'] as String,
-                          currentUserId: 'member',
-                          originalText: message['original'] as String,
-                          translatedText:
-                              message['translation'] as String? ?? '',
-                          sourceLang: source,
-                          targetLang: source == 'ko' ? 'mn' : 'ko',
-                          translationStatus: message['status'] as String,
-                          timestamp: DateTime.fromMillisecondsSinceEpoch(
-                            (message['time'] as num).toInt(),
-                          ),
-                        );
-                      },
-                    ),
+              child:
+                  ended
+                      ? Center(child: Text(tr(context, 'closedWebNotice')))
+                      : !active
+                      ? Center(child: Text(tr(context, 'guestWaiting')))
+                      : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) {
+                          final message = rows[i];
+                          final source =
+                              message['source'] == 'mn' ? 'mn' : 'ko';
+                          return MessageBubble(
+                            key: ValueKey(message['id']),
+                            senderId: message['sender'] as String,
+                            currentUserId: 'member',
+                            originalText: message['original'] as String,
+                            translatedText:
+                                message['translation'] as String? ?? '',
+                            sourceLang: source,
+                            targetLang: source == 'ko' ? 'mn' : 'ko',
+                            translationStatus: message['status'] as String,
+                            timestamp: DateTime.fromMillisecondsSinceEpoch(
+                              (message['time'] as num).toInt(),
+                            ),
+                          );
+                        },
+                      ),
             ),
             Padding(
               padding: const EdgeInsets.all(8),
@@ -668,10 +686,10 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
                       IconButton(
                         onPressed:
                             _sending ||
-                                _text.text.trim().isEmpty ||
-                                _text.text.runes.length > 50
-                            ? null
-                            : _send,
+                                    _text.text.trim().isEmpty ||
+                                    _text.text.runes.length > 50
+                                ? null
+                                : _send,
                         icon: const Icon(Icons.send, color: guestChatColor),
                       ),
                     ],

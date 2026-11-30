@@ -125,8 +125,9 @@ void main() {
           expect(lastOpened, isTrue);
           for (final entry
               in {
-                'startWithQr': ChatStartMethod.qr,
-                'startWithSms': ChatStartMethod.sms,
+                'showChatQr': ChatStartMethod.qr,
+                'findChatContact': ChatStartMethod.search,
+                'sendChatLink': ChatStartMethod.sms,
                 'close': null,
               }.entries) {
             await tester.tap(button);
@@ -143,11 +144,24 @@ void main() {
             expect(320 - rect.right, greaterThanOrEqualTo(20));
             expect(rect.top, greaterThanOrEqualTo(28));
             expect(600 - rect.bottom, greaterThanOrEqualTo(28));
-            expect(find.text(labels.text('startWithQr')), findsOneWidget);
-            expect(find.text(labels.text('startWithSms')), findsOneWidget);
-            final choice = entry.value == null
-                ? find.byIcon(Icons.close)
-                : find.text(labels.text(entry.key));
+            final qr = find.text(labels.text('showChatQr'));
+            final search = find.text(labels.text('findChatContact'));
+            final sms = find.text(labels.text('sendChatLink'));
+            expect(qr, findsOneWidget);
+            expect(search, findsOneWidget);
+            expect(sms, findsOneWidget);
+            expect(
+              tester.getTopLeft(qr).dy,
+              lessThan(tester.getTopLeft(search).dy),
+            );
+            expect(
+              tester.getTopLeft(search).dy,
+              lessThan(tester.getTopLeft(sms).dy),
+            );
+            final choice =
+                entry.value == null
+                    ? find.byIcon(Icons.close)
+                    : find.text(labels.text(entry.key));
             await tester.ensureVisible(choice);
             await tester.pumpAndSettle();
             await tester.tap(choice);

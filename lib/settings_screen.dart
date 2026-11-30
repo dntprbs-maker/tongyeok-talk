@@ -7,6 +7,7 @@ import 'app_language.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'ui_errors.dart';
@@ -14,6 +15,7 @@ import 'push_service.dart';
 import 'push_platform.dart' as platform;
 import 'chat_display_preferences.dart';
 import 'account_deletion_screen.dart';
+import 'translation_review_screen.dart';
 import 'session_sign_out.dart';
 import 'contact_name_settings.dart';
 import 'contact_names.dart';
@@ -369,6 +371,22 @@ class _SettingsScreenState extends State<SettingsScreen>
           children: [
             _item(Icons.person_outline, tr(context, 'account'), _openAccount),
             _screenLanguageOption(),
+            FutureBuilder(
+              future:
+                  Firebase.apps.isEmpty
+                      ? null
+                      : FirebaseAuth.instance.currentUser?.getIdTokenResult(),
+              builder: (context, snapshot) {
+                if (snapshot.data?.claims?['translationReviewer'] != true) {
+                  return const SizedBox.shrink();
+                }
+                return _item(
+                  Icons.fact_check_outlined,
+                  '마도 전용 번역 검수',
+                  () => _showPage(const TranslationReviewScreen()),
+                );
+              },
+            ),
             if (androidContactsAvailable)
               _item(
                 Icons.contacts_outlined,

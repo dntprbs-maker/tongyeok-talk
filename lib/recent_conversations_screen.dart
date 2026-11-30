@@ -24,6 +24,7 @@ import 'reward_ads_screen.dart';
 import 'reward_platform.dart' as reward_platform;
 import 'guest_rooms_list.dart';
 import 'qa_account_switcher.dart';
+import 'qa_preview_access.dart';
 import 'account_switch_menu.dart';
 import 'brand.dart';
 import 'contact_aliases.dart';
@@ -47,6 +48,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
   double _startButtonHeight = 52;
   String? _registeredLanguage;
   final currentUser = FirebaseAuth.instance.currentUser!;
+  late final _previewAccountLanguage =
+      qaPreviewAccess.languageFor(Uri.base, currentUser.uid);
   StreamSubscription<Map<String, String>>? _aliasSubscription;
   Map<String, String> _aliases = const {};
   late final _contactNames = ContactNames.forAccount(currentUser.uid);
@@ -75,8 +78,11 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (_contactNames.available) await _offerContactSetup();
-      if (!mounted) return;
-      await showReferralAnnouncement(context, currentUser.uid);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != currentUser.uid) return;
+      await showReferralAnnouncement(
+        context, currentUser.uid,
+        previewAccountLanguage: _previewAccountLanguage,
+      );
       if (mounted) await _offerContactSetup();
     });
   }
@@ -146,14 +152,17 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         final profile = snapshot.data();
         final language = profile?['preferredLanguage'];
         _registeredLanguage = language as String?;
-        if (profile?['canPickDisplayLanguage'] == true &&
+        if ((profile?['canPickDisplayLanguage'] == true ||
+                _previewAccountLanguage != null) &&
             (language == 'Korean' || language == 'Mongolian')) {
           AppLanguage.instance.useAccountLanguage(
             currentUser.uid,
             language == 'Mongolian' ? 'mn' : 'ko',
           );
         } else {
-          AppLanguage.instance.keepAccountLanguageFor(null);
+          AppLanguage.instance.keepAccountLanguageFor(
+            _previewAccountLanguage == null ? null : currentUser.uid,
+          );
         }
         return snapshot;
       });
@@ -243,9 +252,10 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
 
   Future<void> _startConversation() async {
     final canInviteGuest = _registeredLanguage == 'Mongolian';
-    final choice = canInviteGuest
-        ? await chooseChatStart(context)
-        : ChatStartMethod.sms;
+    final choice =
+        canInviteGuest
+            ? await chooseChatStart(context)
+            : ChatStartMethod.search;
     if (!mounted || choice == null) return;
     if (choice == ChatStartMethod.qr) {
       await showGuestInvite(context);
@@ -253,10 +263,12 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
       await Navigator.push<void>(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => NewConversationScreen(
-            smsSearch: true,
-            allowGuest: canInviteGuest,
-          ),
+          builder:
+              (_) => NewConversationScreen(
+                smsSearch: true,
+                allowGuest: canInviteGuest,
+                directSms: choice == ChatStartMethod.sms,
+              ),
         ),
       );
     }
@@ -590,7 +602,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         right: 12,
         top: 8,
         bottom: ChatStartBar.clearance(_startButtonHeight),
-        child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid
+        child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid &&
+              _previewAccountLanguage == null
             ? MovableChatSwitcher(child: DisplayLanguageSwitcher(uid: currentUser.uid))
             : QaAccountSwitcher(user: currentUser, movable: true),
       ),
