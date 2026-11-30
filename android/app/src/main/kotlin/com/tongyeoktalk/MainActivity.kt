@@ -30,7 +30,9 @@ class MainActivity : FlutterActivity() {
                 }
                 val phone = call.argument<String>("phone")
                 val body = call.argument<String>("body")
-                if (phone == null || !Regex("\\+?[0-9]{8,15}").matches(phone) || body.isNullOrBlank()) {
+                if (phone == null ||
+                    (phone.isNotEmpty() && !Regex("\\+?[0-9]{8,15}").matches(phone)) ||
+                    body.isNullOrBlank()) {
                     result.error("invalid_invitation", null, null)
                     return@setMethodCallHandler
                 }

@@ -29,6 +29,7 @@ android {
 
     defaultConfig {
         applicationId = "com.tongyeoktalk"
+        manifestPlaceholders["tongyeokInviteHost"] = "tongyeok-talk-lab-20261024.web.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -53,6 +54,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".updateqa"
+            manifestPlaceholders["tongyeokInviteHost"] =
+                "tongyeok-talk-lab-20261024--android2010-oqe1xgt8.web.app"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             proguardFiles("proguard-rules.pro")

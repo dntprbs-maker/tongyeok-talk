@@ -56,7 +56,8 @@ class NativeContactNames {
   }
 }
 
-String nativeContactNamesScript(String nonce) => '''
+String nativeContactNamesScript(String nonce) =>
+    '''
 (() => {
   if (window.top !== window) return;
   const nonce = ${jsonEncode(nonce)};

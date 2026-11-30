@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
@@ -60,7 +62,7 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
       socialLocalPreview
           ? Uri.parse('http://127.0.0.1:8768/')
           : _socialEnabled
-          ? Uri.https('tongyeok-talk-lab-20261024.web.app', '/mobile/')
+          ? Uri.https(mobileTongyeokHost, '/mobile/')
           : Uri.https('dntprbs-maker.github.io', '/tongyeok-talk/');
   late final WebViewController _controller;
   late final Future<List<String>?> _installedVersion = readInstalledVersion(_android);
@@ -70,6 +72,8 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
   bool _failed = false;
   final _pushDevice = NativePushBridgeDevice();
   String _pageNonce = '';
+  StreamSubscription<Uri>? _inviteLinks;
+  Uri? _lastInvite;
   Future<void> _pushQueue = Future.value();
   int _queuedPushRequests = 0;
   final _rewardDevice = NativeRewardBridgeDevice();
@@ -87,11 +91,11 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
   bool get _canPush =>
       !kIsWeb &&
       (_ios && _nativePushEnabled || _android && _androidBridgeEnabled);
-  bool get _canUseContacts => !kIsWeb && (_android || _ios) && _socialEnabled;
+  bool get _canUseContacts => !kIsWeb && _android && _socialEnabled;
   bool _isContactsPage(String? url) {
     final uri = Uri.tryParse(url ?? '');
     return uri != null && isTrustedTongyeokPage(uri) &&
-        (uri.host == 'tongyeok-talk-lab-20261024.web.app' || socialLocalPreview);
+        (isTongyeokMobilePage(uri) || socialLocalPreview);
   }
   @override
   void initState() {
@@ -148,7 +152,8 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
             NavigationDelegate(
               onNavigationRequest: (request) {
                 final uri = Uri.tryParse(request.url);
-                return uri != null && isTrustedTongyeokPage(uri)
+                return uri != null && (isTrustedTongyeokPage(uri) ||
+                    validatedConversationInvite(uri) != null)
                     ? NavigationDecision.navigate
                     : NavigationDecision.prevent;
               },
@@ -193,7 +198,7 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
                     if (window === window.top) {
                       let nextId = 0;
                       const pending = new Map();
-                      const compose = (phone, code, language) =>
+                      const compose = (details) =>
                         new Promise(resolve => {
                           const id = ++nextId;
                           const timer = setTimeout(() => {
@@ -205,11 +210,18 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
                             resolve(ok === true);
                           });
                           window.TongyeokReferralSms.postMessage(JSON.stringify({
-                            id, phone, code, language, nonce: ${jsonEncode(nonce)}
+                            id, ...details, nonce: ${jsonEncode(nonce)}
                           }));
                         });
-                      window.tongyeokComposeReferralSms = (phone, code) => compose(phone, code);
-                      window.tongyeokComposeLocalizedReferralSms = compose;
+                      window.tongyeokComposeReferralSms =
+                        (phone, code) => compose({phone, code});
+                      window.tongyeokComposeLocalizedReferralSms =
+                        (phone, code, language) => compose({phone, code, language});
+                      if (${_android}) {
+                        window.tongyeokComposeGuestSms = guestLink => compose({guestLink});
+                        window.tongyeokComposeGuestSmsTo =
+                          (phone, guestLink) => compose({phone, guestLink});
+                      }
                       window.tongyeokReferralSmsResult = (nonce, id, ok) => {
                         if (nonce !== ${jsonEncode(nonce)}) return;
                         const finish = pending.get(id);
@@ -245,11 +257,51 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
               },
             ),
           );
-    _openPublishedApp();
+    if (_android && _socialEnabled) {
+      final links = AppLinks();
+      _inviteLinks = links.uriLinkStream.listen(_openInvite, onError: (_) {});
+      unawaited(_openInitialLink(links));
+    } else {
+      unawaited(_openPublishedApp());
+    }
+  }
+
+  Future<void> _openInitialLink(AppLinks links) async {
+    Uri? initial;
+    try {
+      initial = await links.getInitialLink();
+    } on PlatformException {
+      initial = null;
+    }
+    if (!mounted || _lastInvite != null) return;
+    if (validatedConversationInvite(initial) == null) {
+      await _openPublishedApp();
+    } else {
+      _openInvite(initial!);
+    }
+  }
+
+  void _openInvite(Uri raw) {
+    final invite = validatedConversationInvite(raw);
+    if (!mounted || invite == null || _lastInvite == invite) return;
+    _lastInvite = invite;
+    // Keep the invite secret in the fragment. The web app consumes it after
+    // restoring its Firebase session and never sends it to Hosting.
+    final destination = _entry.replace(
+      queryParameters: {'openInvite': DateTime.now().microsecondsSinceEpoch.toString()},
+      fragment: '/joinInvite?${invite.query}&${invite.fragment}',
+    );
+    unawaited(_controller.loadRequest(destination));
+  }
+
+  @override
+  void dispose() {
+    unawaited(_inviteLinks?.cancel());
+    super.dispose();
   }
 
   Future<void> _composeReferralSms(String message) async {
-    if (!mounted || (!_ios && !_android) || message.length > 256) return;
+    if (!mounted || (!_ios && !_android) || message.length > 512) return;
     final Object? decoded;
     try {
       decoded = jsonDecode(message);
@@ -263,11 +315,24 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
     final code = decoded['code'];
     final language = decoded['language'];
     if (language != null && language != 'ko' && language != 'mn') return;
-    if (nonce.isEmpty || decoded['nonce'] != nonce || id is! int || id < 1 ||
-        phone is! String || !isReferralPhone(phone) ||
-        code is! String || !isReferralCode(code)) {
+    final guestLink = decoded['guestLink'];
+    if (nonce.isEmpty || decoded['nonce'] != nonce || id is! int || id < 1) return;
+    final String? body;
+    final String recipient;
+    if (_android && guestLink is String && code == null && language == null &&
+        (phone == null || phone is String && isReferralPhone(phone))) {
+      body = validatedConversationInvite(Uri.tryParse(guestLink)) == null
+          ? null
+          : '링크를 누르면 저와 한국어로 대화하실 수 있습니다.\n\n$guestLink';
+      recipient = phone as String? ?? '';
+    } else if (guestLink == null && phone is String && isReferralPhone(phone) &&
+        code is String && isReferralCode(code)) {
+      body = referralMessage(code, language: language as String?);
+      recipient = phone;
+    } else {
       return;
     }
+    if (body == null) return;
     final page = Uri.tryParse(await _controller.currentUrl() ?? '');
     if (!mounted || nonce != _pageNonce || page == null || !isTrustedTongyeokPage(page)) return;
     var opened = false;
@@ -275,7 +340,7 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
       _inviteOpen = true;
       try {
         await const MethodChannel('tongyeok/invite').invokeMethod<void>(
-          'composeSms', {'phone': phone, 'body': referralMessage(code, language: language as String?)},
+          'composeSms', {'phone': recipient, 'body': body},
         );
         opened = true;
       } on PlatformException {
@@ -528,6 +593,25 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
       body: SafeArea(
         child: Column(
           children: [
+            FutureBuilder<List<String>?>(
+              future: _installedVersion,
+              builder: (context, snapshot) {
+                final build = snapshot.data?.last;
+                if (build == null || build.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      mongolian ? 'Хувилбар $build' : '빌드 $build',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: Stack(
                 children: [
