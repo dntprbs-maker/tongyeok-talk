@@ -17,14 +17,14 @@ class AuthService {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
 
-  Future<bool> hasRegisteredPhone(User user) async {
+  Future<bool> hasRegisteredPhone(User user, [GetOptions? options]) async {
     final data =
         (await _db
                 .collection('users')
                 .doc(user.uid)
                 .collection('private')
                 .doc('contact')
-                .get())
+                .get(options))
             .data();
     return data?['phoneE164'] is String;
   }

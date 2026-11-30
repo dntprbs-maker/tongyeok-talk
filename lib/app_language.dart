@@ -464,6 +464,8 @@ const Map<String, List<String>> messages = {
   'startWithSms': ['문자로 대화하기', 'Мессежээр чатлах'],
   'sendChatLink': ['문자로 대화 링크 보내기', 'Чатын холбоосыг мессежээр илгээх'],
   'copyChatLink': ['대화 링크 복사', 'Чатын холбоосыг хуулах'],
+  'referralAddFriend': ['친구 추가하기', 'Найз нэмэх'],
+  'startNewConversation': ['새 대화 시작하기', 'Шинэ чат эхлүүлэх'],
   'startChat': ['대화 시작', 'Чат эхлүүлэх'],
   'addParticipant': ['참여자 추가', 'Оролцогч нэмэх'],
   'groupChat': ['단체 대화', 'Бүлгийн чат'],

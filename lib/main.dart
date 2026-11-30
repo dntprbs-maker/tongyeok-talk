@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,6 +20,8 @@ import 'read_receipts.dart';
 import 'chat_display_preferences.dart';
 import 'referral_screen.dart';
 import 'qa_account_switcher.dart';
+import 'web_session_startup.dart';
+import 'web_phone_frame.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
@@ -29,9 +32,23 @@ Future<void> main() async {
   await initializeDateFormatting('ko');
   await initializeDateFormatting('mn');
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (kIsWeb) await enableWebChatCache();
   FirebaseAuth.instance.authStateChanges().listen((user) {
     AppLanguage.instance.keepAccountLanguageFor(user?.uid);
   });
+  if (kIsWeb) {
+    runApp(
+      WebSessionStartup(
+        app:
+            (signedIn, needsPhone, startAtSignIn) => MyApp(
+              isLoggedIn: signedIn,
+              needsPhone: needsPhone,
+              startAtSignIn: startAtSignIn,
+            ),
+      ),
+    );
+    return;
+  }
   var user = await FirebaseAuth.instance.authStateChanges().first;
   if (user != null &&
       !(await FirebaseFirestore.instance
@@ -52,7 +69,13 @@ Future<void> main() async {
 class MyApp extends StatelessWidget {
   final bool isLoggedIn;
   final bool needsPhone;
-  const MyApp({super.key, required this.isLoggedIn, this.needsPhone = false});
+  final bool startAtSignIn;
+  const MyApp({
+    super.key,
+    required this.isLoggedIn,
+    this.needsPhone = false,
+    this.startAtSignIn = false,
+  });
   @override
   Widget build(BuildContext context) {
     final initialRoute =
@@ -60,13 +83,16 @@ class MyApp extends StatelessWidget {
             ? '/registerPhone'
             : isLoggedIn
             ? '/recentConversations'
+            : startAtSignIn
+            ? '/auth'
             : '/';
     return LanguageScope(
       child: AnimatedBuilder(
         animation: AppLanguage.instance,
         builder:
             (context, _) => MaterialApp(
-              navigatorKey: _navigatorKey,
+              navigatorKey: kIsWeb ? null : _navigatorKey,
+              builder: kIsWeb ? webPhoneFrame : null,
               navigatorObservers: [chatRouteObserver],
               title: AppLanguage.instance.text('app'),
               debugShowCheckedModeBanner: false,
@@ -83,6 +109,8 @@ class MyApp extends StatelessWidget {
                                   ? const RegisterPhoneScreen()
                                   : isLoggedIn
                                   ? RecentConversationsScreen()
+                                  : startAtSignIn
+                                  ? const AuthScreen()
                                   : const HomeScreen(),
                     ),
                   ],
