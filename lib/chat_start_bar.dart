@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'app_language.dart';
-import 'chat_menu_dialog.dart';
 
 enum ChatStartMethod { qr, sms }
 
@@ -65,28 +64,43 @@ class ChatStartBar extends StatelessWidget {
 Future<ChatStartMethod?> chooseChatStart(BuildContext context) {
   return showDialog<ChatStartMethod>(
     context: context,
-    barrierColor: const Color(0xAB101827),
+    barrierColor: const Color(0xE6101827),
     builder: (dialogContext) {
-      return ChatMenuDialog(
-        title: tr(dialogContext, 'startChat'),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.qr_code_2),
-              title: Text(tr(dialogContext, 'startWithQr')),
-              minVerticalPadding: 16,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              onTap: () => Navigator.of(dialogContext).pop(ChatStartMethod.qr),
+      final style = FilledButton.styleFrom(
+        minimumSize: const Size(48, 80),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      );
+      Widget option(ChatStartMethod method, IconData icon, String label) =>
+          Expanded(
+            child: FilledButton.tonal(
+              style: style,
+              onPressed: () => Navigator.of(dialogContext).pop(method),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 24),
+                  const SizedBox(height: 8),
+                  Text(tr(dialogContext, label), textAlign: TextAlign.center),
+                ],
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.sms_outlined),
-              title: Text(tr(dialogContext, 'startWithSms')),
-              minVerticalPadding: 16,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              onTap: () => Navigator.of(dialogContext).pop(ChatStartMethod.sms),
+          );
+      return Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+        constraints: const BoxConstraints(maxWidth: 396),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                option(ChatStartMethod.qr, Icons.qr_code_2, 'startWithQr'),
+                const SizedBox(width: 10),
+                option(ChatStartMethod.sms, Icons.sms_outlined, 'startWithSms'),
+              ],
             ),
-          ],
+          ),
         ),
       );
     },

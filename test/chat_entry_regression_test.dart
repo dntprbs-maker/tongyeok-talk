@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bridgechat/app_language.dart';
-import 'package:bridgechat/chat_menu_dialog.dart';
 import 'package:bridgechat/chat_start_bar.dart';
 import 'package:bridgechat/movable_chat_switcher.dart';
 import 'package:bridgechat/account_switch_menu.dart';
@@ -145,15 +144,29 @@ void main() {
             expect(600 - rect.bottom, greaterThanOrEqualTo(28));
             expect(find.text(labels.text('startWithQr')), findsOneWidget);
             expect(find.text(labels.text('startWithSms')), findsOneWidget);
-            final choice = entry.value == null
-                ? find.byIcon(Icons.close)
-                : find.text(labels.text(entry.key));
-            await tester.ensureVisible(choice);
-            await tester.pumpAndSettle();
-            await tester.tap(choice);
+            final qr = find.widgetWithText(
+              FilledButton,
+              labels.text('startWithQr'),
+            );
+            final sms = find.widgetWithText(
+              FilledButton,
+              labels.text('startWithSms'),
+            );
+            expect(
+              tester.getRect(qr).right,
+              lessThan(tester.getRect(sms).left),
+            );
+            expect(tester.getRect(qr).top, tester.getRect(sms).top);
+            expect(tester.getSize(qr), tester.getSize(sms));
+            expect(find.text(labels.text('startChat')), findsNothing);
+            if (entry.value == null) {
+              await tester.tapAt(const Offset(5, 5));
+            } else {
+              await tester.tap(entry.value == ChatStartMethod.qr ? qr : sms);
+            }
             await tester.pumpAndSettle();
             expect(choices.last, entry.value);
-            expect(find.byType(ChatMenuDialog), findsNothing);
+            expect(find.byType(Dialog), findsNothing);
           }
           expect(tester.takeException(), isNull);
         },
