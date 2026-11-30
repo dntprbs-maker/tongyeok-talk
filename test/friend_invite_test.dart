@@ -51,6 +51,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('카메라로 QR을 찍어 주세요'), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
+    expect(
+      friendReferralLink(code, 'ko').host,
+      'tongyeok-talk-lab-20261024.web.app',
+    );
+    expect(friendReferralLink(code, 'ko').path, '/i');
     expect(friendReferralLink(code, 'ko').queryParameters, {
       'r': code,
       'l': 'ko',
@@ -112,4 +117,40 @@ void main() {
     expect(Uri.parse(lines[4]).queryParameters['p'], 'a');
     expect(Uri.parse(lines[7]).queryParameters['p'], 'i');
   });
+  testWidgets(
+    'invalid invitation codes cannot compose a message and retry recovers',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'tongyeok.language': 'ko'});
+      await AppLanguage.instance.initialize();
+      var requests = 0;
+      await tester.pumpWidget(
+        LanguageScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ReferralScreen(
+                loadStatus:
+                    () async => {
+                      'code': ++requests == 1 ? 'bad' : code,
+                      'pending': 0,
+                      'rewarded': 0,
+                    },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.sms_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('한국어'));
+      await tester.pumpAndSettle();
+      final compose = find.widgetWithText(FilledButton, '초대하기');
+      expect(tester.widget<FilledButton>(compose).onPressed, isNull);
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(requests, 2);
+      expect(tester.widget<FilledButton>(compose).onPressed, isNotNull);
+      expect(find.text('다시 시도'), findsNothing);
+    },
+  );
 }

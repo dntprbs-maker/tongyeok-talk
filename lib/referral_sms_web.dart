@@ -28,6 +28,13 @@ Future<bool> composeLocalizedReferralSms(
   String phone,
   String code,
   String language,
-) async =>
-    globalContext.has('tongyeokComposeLocalizedReferralSms') &&
-    (await _composeLocalized(phone, code, language).toDart).toDart;
+) async {
+  try {
+    if (globalContext.has('tongyeokComposeLocalizedReferralSms')) {
+      return (await _composeLocalized(phone, code, language).toDart).toDart;
+    }
+    return referralSmsAvailable && await composeReferralSms(phone, code);
+  } catch (_) {
+    return false;
+  }
+}

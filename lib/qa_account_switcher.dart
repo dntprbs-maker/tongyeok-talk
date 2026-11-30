@@ -7,11 +7,20 @@ import 'package:http/http.dart' as http;
 
 import 'app_language.dart';
 import 'account_switch_menu.dart';
+import 'movable_chat_switcher.dart';
 import 'push_service.dart';
 import 'session_sign_out.dart';
 import 'settings_screen.dart';
 
 const _operatorUid = String.fromEnvironment('TONGYEOK_QA_OPERATOR_UID');
+
+// Auth changes may dispose the old navigator before signOut returns.
+String? _returnToAdminLoginFrom;
+bool takeAdminLoginRequest(String? priorUid) {
+  final requested = priorUid != null && _returnToAdminLoginFrom == priorUid;
+  _returnToAdminLoginFrom = null;
+  return requested;
+}
 
 Future<bool> isQaTestSession(User user) async {
   if (!kIsWeb || _operatorUid.isEmpty || user.uid == _operatorUid) return false;
@@ -26,7 +35,9 @@ Future<bool> isQaTestSession(User user) async {
 }
 
 class QaAccountSwitcher extends StatefulWidget {
-  const QaAccountSwitcher({super.key, required this.user});
+  const QaAccountSwitcher({super.key, required this.user, this.movable = false});
+
+  final bool movable;
 
   final User user;
 
@@ -152,6 +163,7 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
       final auth = FirebaseAuth.instance;
       final navigator = Navigator.of(context);
       if (target == 'administrator') {
+        _returnToAdminLoginFrom = widget.user.uid;
         await signOutSession(
           disableNotifications: PushService.disable,
           signOut: auth.signOut,
@@ -168,17 +180,22 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
           if (auth.currentUser?.uid != widget.user.uid) {
             throw StateError('Session changed');
           }
-          await auth.signInWithCustomToken(token);
+          final signed = await auth.signInWithCustomToken(token);
+          if (signed.user?.uid != null && auth.currentUser?.uid == signed.user!.uid) {
+            // The previous route may already have been disposed by the
+            // account boundary. The language selection belongs to the new UID.
+            try {
+              await AppLanguage.instance.select(target == 'korean' ? 'ko' : 'mn');
+            } catch (_) {
+              // Display preferences are optional for an authenticated session.
+            }
+          }
         },
       );
       if (!mounted) return;
       navigator.pushNamedAndRemoveUntil('/recentConversations', (_) => false);
-      try {
-        await AppLanguage.instance.select(target == 'korean' ? 'ko' : 'mn');
-      } catch (_) {
-        // The account switch is complete even if saving display preferences fails.
-      }
     } catch (_) {
+      if (target == 'administrator') _returnToAdminLoginFrom = null;
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -195,7 +212,7 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
     builder: (context, snapshot) {
       final role = snapshot.data;
       if (role == null) return const SizedBox.shrink();
-      return AccountSwitchMenu(
+      final menu = AccountSwitchMenu(
         enabled: !_busy,
         selected: role,
         labels: {
@@ -205,6 +222,7 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
         tooltip: tr(context, 'qaSwitch'),
         onSelected: (target) => _select(role, target),
       );
+      return widget.movable ? MovableChatSwitcher(child: menu) : menu;
     },
   );
 }

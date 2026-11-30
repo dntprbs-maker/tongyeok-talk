@@ -122,108 +122,113 @@ String referralRegistrationError(BuildContext context, String error) {
 
 String referralRules(BuildContext context) =>
     LanguageScope.of(context).displayCode == 'mn'
-        ? 'Урилгаар бүртгүүлсэн хүн 30 хоногийн дараа, 10 өөр өдөр зурвас илгээсэн бол түүнийг урьсан гишүүнд урамшуулал автоматаар олгоно. Багийн ахлагчид 5 хоног, багийн гишүүнд 500 өгүүлбэрийн орчуулгын эрх олгоно.'
-        : '소개받은 사람이 가입 후 30일이 지나고 서로 다른 10일에 메시지를 보내면, 소개한 팀장에게 이용권 5일, 소개한 팀원에게 번역권 500문장을 자동 지급해요.';
+        ? 'Уригдсан найз тань 10 өөр өдөр зурвас илгээвэл та хоёр хоёулаа урамшуулал авна. Солонгос хэл сонгосон бол 5 хоногийн ашиглах эрх, монгол хэл сонгосон бол 500 өгүүлбэр орчуулах эрх олгоно.'
+        : '초대받은 친구가 서로 다른 10일에 메시지를 보내면 두 분 모두 보상을 받아요. 한국어 계정에는 이용권 5일, 몽골어 계정에는 번역권 500문장을 드려요.';
 
 final _shownReferralAnnouncements = <String>{};
+final _preparingReferralAnnouncements = <String>{};
 
-Future<void> showReferralAnnouncement(BuildContext context, String uid) async {
-  if (!context.mounted ||
-      !(ModalRoute.of(context)?.isCurrent ?? false) ||
-      !_shownReferralAnnouncements.add(uid)) {
+Future<void> showReferralAnnouncement(
+  BuildContext context,
+  String uid, {
+  Future<Map<String, dynamic>> Function()? loadStatus,
+}) async {
+  if (_shownReferralAnnouncements.contains(uid) ||
+      !_preparingReferralAnnouncements.add(uid)) {
     return;
   }
-  final policy = referralRequest('status').then<bool>(
-    (status) => status['waitDays'] == 0,
-    onError: (Object _) => false,
-  );
-  final details = await showDialog<bool>(
-    context: context,
-    builder: (dialog) {
-      final mn = LanguageScope.of(dialog).displayCode == 'mn';
-      return Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  tooltip: tr(dialog, 'chatCreditClose'),
-                  onPressed: () => Navigator.pop(dialog),
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: FutureBuilder<bool>(
-                    future: policy,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
-                        return const SizedBox(height: 48);
-                      }
-                      if (snapshot.data == true) {
-                        return Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: [
-                              Image.asset(
-                                'assets/images/reward-ticket.png',
-                                width: 144,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                mn
-                                    ? '5 хоногийн эрх (эсвэл 500 өгүүлбэрийн орчуулгын эрх)'
-                                    : '5일 이용권 (또는 500문장 번역권)',
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                mn
-                                    ? 'Найз тань бүртгүүлээд аппыг 10-аас доошгүй өдөр ашиглавал олгоно.'
-                                    : '친구가 가입한 뒤 10일 이상 통역톡을 사용하시면 드려요.',
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                      return Image.asset(
-                        mn
-                            ? 'assets/images/referral-announcement-mn.png'
-                            : 'assets/images/referral-announcement.png',
-                        fit: BoxFit.contain,
-                        semanticLabel: referralRules(dialog),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(dialog, true),
-                  child: Text(tr(dialog, 'referralSmsInvite')),
-                ),
-              ),
-            ],
-          ),
-        ),
+  try {
+    while (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      final language = LanguageScope.of(context).displayCode;
+      final poster = AssetImage(
+        language == 'mn'
+            ? 'assets/images/referral-announcement-mn.png'
+            : 'assets/images/referral-announcement.png',
+        bundle: DefaultAssetBundle.of(context),
       );
-    },
-  );
-  if (details == true && context.mounted) {
-    await showReferralInviteDialog(context);
+      var ready = true;
+      await precacheImage(poster, context, onError: (_, _) => ready = false);
+      if (!ready ||
+          !context.mounted ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
+        return;
+      }
+      if (LanguageScope.of(context).displayCode != language) continue;
+      _shownReferralAnnouncements.add(uid);
+      final details = await showDialog<bool>(
+        context: context,
+        barrierColor: const Color(0xc7000000),
+        builder:
+            (dialog) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        tooltip: tr(dialog, 'chatCreditClose'),
+                        onPressed: () => Navigator.pop(dialog),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Image(
+                              image: poster,
+                              width: double.infinity,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                              child: Text(referralRules(dialog)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(dialog, true),
+                        child: Text(tr(dialog, 'referralAddFriend')),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      );
+      if (details == true &&
+          context.mounted &&
+          (ModalRoute.of(context)?.isCurrent ?? false)) {
+        await showReferralInviteDialog(context, loadStatus: loadStatus);
+      }
+      return;
+    }
+  } finally {
+    _preparingReferralAnnouncements.remove(uid);
   }
 }
 
-Future<void> showReferralInviteDialog(BuildContext context) => showDialog<void>(
+Future<void> showReferralInviteDialog(
+  BuildContext context, {
+  Future<Map<String, dynamic>> Function()? loadStatus,
+}) => showDialog<void>(
   context: context,
   barrierColor: const Color(0xc7000000),
-  builder: (_) => const ReferralScreen(),
+  builder: (_) => ReferralScreen(loadStatus: loadStatus),
 );
 
 class ReferralScreen extends StatefulWidget {
@@ -425,17 +430,18 @@ class _ReferralScreenState extends State<ReferralScreen> {
     );
   }
 
-  List<Widget> _methods(Map<String, dynamic> data) {
+  List<Widget> _methods(Map<String, dynamic>? data) {
+    final pending = data?['pending'];
+    final rewarded = data?['rewarded'];
     final theme = Theme.of(context);
-    final waitDays = data['waitDays'] is int ? data['waitDays'] as int : 30;
     return [
       Row(
         children: [
           Expanded(
             child: Text(
               _text(
-                '지급 대기 ${data['pending']}건',
-                'Хүлээгдэж буй ${data['pending']}',
+                pending == null ? '지급 대기 —' : '지급 대기 $pending건',
+                'Хүлээгдэж буй ${pending ?? '—'}',
               ),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xff805011)),
@@ -445,8 +451,8 @@ class _ReferralScreenState extends State<ReferralScreen> {
           Expanded(
             child: Text(
               _text(
-                '지급 완료 ${data['rewarded']}건',
-                'Олгосон ${data['rewarded']}',
+                rewarded == null ? '지급 완료 —' : '지급 완료 $rewarded건',
+                'Олгосон ${rewarded ?? '—'}',
               ),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xff126557)),
@@ -517,17 +523,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    waitDays == 0
-                        ? _text(
-                          '친구가 가입한 뒤 10일 이상 통역톡을 사용하시면 드려요.',
-                          'Найз тань бүртгүүлээд аппыг 10-аас доошгүй өдөр ашиглавал олгоно.',
-                        )
-                        : _text(
-                          '친구가 가입 후 10일 이상 사용하면, 가입 ${waitDays}일 뒤 보상을 드려요.',
-                          'Найз тань аппыг 10-аас доошгүй өдөр ашиглавал бүртгүүлснээс хойш $waitDays хоногийн дараа олгоно.',
-                        ),
-                  ),
+                  Text(referralRules(context)),
                 ],
               ),
             ),
@@ -606,7 +602,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
     ];
   }
 
-  List<Widget> _sms(String code) => [
+  List<Widget> _sms(String? code) => [
     Text(
       _text('초대할 친구의 번호를 선택해 주세요.', 'Урих хүний утасны дугаарыг сонгоно уу.'),
     ),
@@ -638,12 +634,13 @@ class _ReferralScreenState extends State<ReferralScreen> {
     ),
     const SizedBox(height: 12),
     FilledButton(
-      onPressed: _busy ? null : () => _compose(code),
+      onPressed: _busy || code == null ? null : () => _compose(code),
       child: Text(_text('초대하기', 'Урих')),
     ),
     if (_error != null)
       Text(_error!, style: Theme.of(context).textTheme.bodySmall),
-    if (_offerCopy)
+    if (code != null &&
+        (_offerCopy || (kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)))
       TextButton(
         onPressed: () => _copy(code),
         child: Text(_text('초대 문자 복사', 'Урилгын зурвасыг хуулах')),
@@ -702,30 +699,38 @@ class _ReferralScreenState extends State<ReferralScreen> {
                       future: _status,
                       builder: (context, snapshot) {
                         final data = snapshot.data;
-                        final code = data?['code'];
-                        final Widget body;
-                        if (snapshot.hasError ||
-                            (data != null &&
-                                (code is! String || !isReferralCode(code)))) {
-                          body = OutlinedButton(
-                            onPressed:
-                                () => setState(() => _status = _loadStatus()),
-                            child: Text(_text('다시 시도', 'Дахин оролдох')),
-                          );
-                        } else if (data == null || code is! String) {
-                          body = const LinearProgressIndicator();
-                        } else {
-                          body = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: switch (_step) {
+                        final rawCode = data?['code'];
+                        final code =
+                            rawCode is String && isReferralCode(rawCode)
+                                ? rawCode
+                                : null;
+                        final waiting =
+                            snapshot.connectionState != ConnectionState.done;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ...switch (_step) {
                               _InviteStep.method => _methods(data),
                               _InviteStep.language => _languages(),
-                              _InviteStep.qr => _qr(code),
+                              _InviteStep.qr =>
+                                code == null ? const <Widget>[] : _qr(code),
                               _InviteStep.sms => _sms(code),
                             },
-                          );
-                        }
-                        return body;
+                            if (code == null &&
+                                (_step == _InviteStep.qr ||
+                                    _step == _InviteStep.sms))
+                              if (waiting)
+                                const LinearProgressIndicator()
+                              else
+                                OutlinedButton(
+                                  onPressed:
+                                      () => setState(() {
+                                        _status = _loadStatus();
+                                      }),
+                                  child: Text(_text('다시 시도', 'Дахин оролдох')),
+                                ),
+                          ],
+                        );
                       },
                     ),
                   ),

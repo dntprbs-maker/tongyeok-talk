@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'app_language.dart';
 import 'chat_menu_dialog.dart';
@@ -8,50 +10,52 @@ class ChatStartBar extends StatelessWidget {
   const ChatStartBar({
     super.key,
     required this.onPressed,
-    required this.switcher,
+    required this.onHeightChanged,
   });
 
   final VoidCallback onPressed;
-  final Widget switcher;
+  final ValueChanged<double> onHeightChanged;
+
+  // The scrollable's trailing row can be brought completely above the button,
+  // including at large text sizes where the label may occupy two lines.
+  static double _maximumWidth(BuildContext context) {
+    final available = MediaQuery.sizeOf(context).width - 32;
+    return MediaQuery.textScalerOf(context).scale(16) > 20
+        ? available
+        : math.min(224, available);
+  }
+
+  static TextStyle? _labelStyle(BuildContext context) => Theme.of(
+    context,
+  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
+
+  static double clearance(double buttonHeight) => buttonHeight + 28;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...[Align(alignment: Alignment.centerRight, child: switcher)],
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: onPressed,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B2B63),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      minimumSize: const Size.fromHeight(48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text(tr(context, 'startChat')),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted && context.size != null) {
+        onHeightChanged(context.size!.height);
+      }
+    });
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: _maximumWidth(context)),
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFF214EB3),
+          elevation: 4,
+          shadowColor: const Color(0x66223772),
+          minimumSize: const Size(48, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          shape: const StadiumBorder(),
+          textStyle: _labelStyle(context),
+        ),
+        icon: const Icon(Icons.chat_bubble_outline, size: 22),
+        label: Text(
+          tr(context, 'startNewConversation'),
+          textAlign: TextAlign.center,
         ),
       ),
     );
