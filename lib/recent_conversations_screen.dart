@@ -1,4 +1,5 @@
 import 'chat_start_bar.dart';
+import 'movable_chat_switcher.dart';
 import 'guest_chat_screen.dart';
 import 'new_conversation_screen.dart';
 import 'dart:async';
@@ -40,6 +41,7 @@ class RecentConversationsScreen extends StatefulWidget {
 
 class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     with WidgetsBindingObserver {
+  double _startButtonHeight = 52;
   String? _registeredLanguage;
   final currentUser = FirebaseAuth.instance.currentUser!;
   StreamSubscription<Map<String, String>>? _aliasSubscription;
@@ -293,13 +295,15 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
-    bottomNavigationBar: ChatStartBar(
-      switcher:
-          LanguageScope.of(context).displayLanguageAccount == currentUser.uid
-              ? DisplayLanguageSwitcher(uid: currentUser.uid)
-              : QaAccountSwitcher(user: currentUser),
+    floatingActionButton: ChatStartBar(
       onPressed: _startConversation,
+      onHeightChanged: (height) {
+        if (mounted && height != _startButtonHeight) {
+          setState(() => _startButtonHeight = height);
+        }
+      },
     ),
+    floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     appBar: AppBar(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -362,7 +366,7 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     ),
     body: SafeArea(
       top: false,
-      child: Center(
+      child: _withReviewSwitcher(Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
           child: CustomScrollView(
@@ -580,12 +584,30 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
                       },
                     ),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              SliverToBoxAdapter(
+                child: SizedBox(height: ChatStartBar.clearance(_startButtonHeight)),
+              ),
             ],
           ),
         ),
-      ),
+      )),
     ),
+  );
+
+  Widget _withReviewSwitcher(Widget list) => Stack(
+    fit: StackFit.expand,
+    children: [
+      list,
+      Positioned.fill(
+        left: 12,
+        right: 12,
+        top: 8,
+        bottom: ChatStartBar.clearance(_startButtonHeight),
+        child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid
+            ? MovableChatSwitcher(child: DisplayLanguageSwitcher(uid: currentUser.uid))
+            : QaAccountSwitcher(user: currentUser, movable: true),
+      ),
+    ],
   );
 }
 
