@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'app_language.dart';
 import 'firebase_options.dart';
-import 'push_service.dart';
 import 'qa_preview_access.dart';
 import 'session_sign_out.dart';
 
@@ -82,21 +81,13 @@ Future<void> signInToVerifiedQaAccount({
   }
 }
 
-Future<void> openQaDeviceLogin(
-  BuildContext context,
-  String role, {
-  String? sourceUid,
-}) async {
+Future<void> openQaDeviceLogin(BuildContext context, String role) async {
   if (!qaPreviewAccess.allows(Uri.base) || (role != 'ko' && role != 'mn'))
     return;
   final auth = FirebaseAuth.instance;
-  if (auth.currentUser?.uid != sourceUid) return;
+  if (auth.currentUser != null) return;
   final uid =
       role == 'ko' ? qaPreviewAccess.koreanUid : qaPreviewAccess.mongolianUid;
-  if (sourceUid != null &&
-      (sourceUid == uid ||
-          qaPreviewAccess.languageFor(Uri.base, sourceUid) == null))
-    return;
   final mn = LanguageScope.of(context).displayCode == 'mn';
   final signedIn = await showQaPasswordPrompt(
     context,
@@ -111,13 +102,13 @@ Future<void> openQaDeviceLogin(
         password: password,
       );
       await signInToVerifiedQaAccount(
-        sourceUid: sourceUid,
+        sourceUid: null,
         targetUid: uid,
         currentUid: () => auth.currentUser?.uid,
         verifyCredential: () => _verifyCredential(credential),
         signIn:
             () async => (await auth.signInWithCredential(credential)).user?.uid,
-        disableNotifications: PushService.disable,
+        disableNotifications: () async {},
       );
       try {
         await AppLanguage.instance.select(role);
@@ -126,12 +117,7 @@ Future<void> openQaDeviceLogin(
       }
     },
   );
-  // An authenticated switch disposes the old navigator. WebSessionStartup
-  // will check the destination profile and phone and build its own chat list.
-  if (sourceUid == null &&
-      signedIn == true &&
-      context.mounted &&
-      auth.currentUser?.uid == uid) {
+  if (signedIn == true && context.mounted && auth.currentUser?.uid == uid) {
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil('/recentConversations', (_) => false);

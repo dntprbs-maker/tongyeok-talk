@@ -37,7 +37,11 @@ Future<bool> isQaTestSession(User user) async {
 }
 
 class QaAccountSwitcher extends StatefulWidget {
-  const QaAccountSwitcher({super.key, required this.user, this.movable = false});
+  const QaAccountSwitcher({
+    super.key,
+    required this.user,
+    this.movable = false,
+  });
 
   final bool movable;
 
@@ -48,6 +52,10 @@ class QaAccountSwitcher extends StatefulWidget {
 }
 
 class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
+  late final _previewLanguage =
+      widget.movable
+          ? qaPreviewAccess.languageFor(Uri.base, widget.user.uid)
+          : null;
   late final _role = _loadRole();
   bool _busy = false;
 
@@ -77,6 +85,7 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
   }
 
   Future<String?> _loadRole() async {
+    if (_previewLanguage != null) return null;
     if (!kIsWeb || _operatorUid.isEmpty) return null;
     if (widget.user.uid != _operatorUid &&
         !await isQaTestSession(widget.user)) {
@@ -173,27 +182,46 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
         if (mounted) navigator.pushNamedAndRemoveUntil('/auth', (_) => false);
         return;
       }
-      final token =
-          (await _call('qa-switch', target: target))['token'] as String;
-      if (!mounted) return;
-      await signOutSession(
-        disableNotifications: PushService.disable,
-        signOut: () async {
-          if (auth.currentUser?.uid != widget.user.uid) {
-            throw StateError('Session changed');
-          }
-          final signed = await auth.signInWithCustomToken(token);
-          if (signed.user?.uid != null && auth.currentUser?.uid == signed.user!.uid) {
-            // The previous route may already have been disposed by the
-            // account boundary. The language selection belongs to the new UID.
-            try {
-              await AppLanguage.instance.select(target == 'korean' ? 'ko' : 'mn');
-            } catch (_) {
-              // Display preferences are optional for an authenticated session.
-            }
-          }
-        },
+      final expectedUid =
+          _previewLanguage == null
+              ? null
+              : (target == 'korean'
+                  ? qaPreviewAccess.koreanUid
+                  : qaPreviewAccess.mongolianUid);
+      final response = await _call(
+        expectedUid == null ? 'qa-switch' : 'qa-preview-switch',
+        target: target,
       );
+      final token = response['token'] as String;
+      if (!mounted) return;
+      if (expectedUid != null) {
+        await signInToVerifiedQaAccount(
+          sourceUid: widget.user.uid,
+          targetUid: expectedUid,
+          currentUid: () => auth.currentUser?.uid,
+          verifyCredential: () async => response['uid'] as String?,
+          signIn:
+              () async => (await auth.signInWithCustomToken(token)).user?.uid,
+          disableNotifications: PushService.disable,
+        );
+      } else {
+        await signOutSession(
+          disableNotifications: PushService.disable,
+          signOut: () async {
+            if (auth.currentUser?.uid != widget.user.uid) {
+              throw StateError('Session changed');
+            }
+            await auth.signInWithCustomToken(token);
+          },
+        );
+      }
+      // The account boundary can dispose the previous navigator before sign-in
+      // returns. This is the default language, not the saved per-account choice.
+      try {
+        await AppLanguage.instance.select(target == 'korean' ? 'ko' : 'mn');
+      } catch (_) {
+        // Display preferences are optional for an authenticated session.
+      }
       if (!mounted) return;
       navigator.pushNamedAndRemoveUntil('/recentConversations', (_) => false);
     } catch (_) {
@@ -212,35 +240,32 @@ class _QaAccountSwitcherState extends State<QaAccountSwitcher> {
   Widget build(BuildContext context) => FutureBuilder<String?>(
     future: _role,
     builder: (context, snapshot) {
-      final language = widget.movable
-          ? qaPreviewAccess.languageFor(Uri.base, widget.user.uid)
-          : null;
-      final role = snapshot.data ?? switch (language) {
-        'ko' => 'korean',
-        'mn' => 'mongolian',
-        _ => null,
-      };
+      final language = _previewLanguage;
+      final role =
+          snapshot.data ??
+          switch (language) {
+            'ko' => 'korean',
+            'mn' => 'mongolian',
+            _ => null,
+          };
       if (role == null) return const SizedBox.shrink();
-      final passwordSwitch = language != null && snapshot.data == null;
       final menu = AccountSwitchMenu(
-        enabled: !_busy && snapshot.connectionState == ConnectionState.done,
+        enabled:
+            !_busy &&
+            (language != null ||
+                snapshot.connectionState == ConnectionState.done),
         selected: role,
         labels: {
-          for (final target in ['korean', 'mongolian', if (!passwordSwitch) 'administrator'])
+          for (final target in [
+            'korean',
+            'mongolian',
+            if (language == null) 'administrator',
+          ])
             target: _label(target),
         },
         tooltip: tr(context, 'qaSwitch'),
         displayUid: language == null ? null : widget.user.uid,
-        onSelected: (target) {
-          if (!passwordSwitch) {
-            _select(role, target);
-          } else if (target != role) {
-            openQaDeviceLogin(
-              context, target == 'korean' ? 'ko' : 'mn',
-              sourceUid: widget.user.uid,
-            );
-          }
-        },
+        onSelected: (target) => _select(role, target),
       );
       return widget.movable ? MovableChatSwitcher(child: menu) : menu;
     },

@@ -4,6 +4,7 @@ import {getFirestore} from 'firebase-admin/firestore';
 import {onRequest} from 'firebase-functions/v2/https';
 import {exchangeMobileLogin} from './mobile-login.mjs';
 import {qaAccess} from './qa-access.mjs';
+import {previewQaAccess} from './qa-preview-access.mjs';
 import {matchContactNumbers} from './contact-matching.mjs';
 
 initializeApp();
@@ -58,9 +59,11 @@ export const mobileAuthExchange = onRequest({
   }
   const auth = getAuth();
   const purpose = req.body?.purpose;
-  if (purpose === 'qa-access' || purpose === 'qa-switch') {
-    const result = await qaAccess({
+  if (purpose === 'qa-access' || purpose === 'qa-switch' || purpose === 'qa-preview-switch') {
+    const access = purpose === 'qa-preview-switch' ? previewQaAccess : qaAccess;
+    const result = await access({
       method: req.method,
+      origin: req.get('origin'),
       authorization: req.get('authorization'),
       purpose,
       target: req.body?.target,
