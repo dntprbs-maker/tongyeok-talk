@@ -1,5 +1,8 @@
 {
-  "functions": [{"source": "functions-mobile-auth", "codebase": "mobile-auth"}],
+  "functions": [
+    {"source": "functions-mobile-auth", "codebase": "mobile-auth"},
+    {"source": "functions", "codebase": "ad-rewards", "runtime": "nodejs22"}
+  ],
   "hosting": {
     "site": "tongyeok-talk-lab-20261024",
     "public": "hosting",
@@ -13,6 +16,7 @@
     "rewrites": [
       {"source": "/i", "destination": "/friend-invite.html"},
       {"source": "/review-auth", "function": {"functionId": "mobileAuthExchange", "region": "asia-northeast3"}},
+      {"source": "/translation-report", "function": {"functionId": "translationReportApi", "region": "asia-northeast3"}},
       {"source": "/sessions", "function": {"functionId": "rewardApi", "region": "asia-northeast3"}},
       {"source": "/guest", "destination": "/guest-entry.html"},
       {"source": "/guest-api/**", "function": {"functionId": "rewardApi", "region": "asia-northeast3"}}

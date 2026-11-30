@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 
 import 'message_bubble.dart';
+import 'translation_report_api.dart';
 import 'group_settings_screen.dart';
 import 'app_language.dart';
 import 'ui_errors.dart';
@@ -45,6 +46,8 @@ class ChatScreenState extends State<ChatScreen>
   bool _isInitialLoad = true;
   bool _isGroupChat = false;
   bool _sending = false;
+  bool _selectingReport = false, _reportSending = false;
+  final Set<String> _reportIds = {};
   int _messageLimit = 2000;
   Timestamp? _visibleThrough, _markedThrough;
   bool _marking = false;
@@ -374,69 +377,100 @@ class ChatScreenState extends State<ChatScreen>
     }
   }
 
-  Future<void> _reportTranslation(
-    Map<String, dynamic> msg,
-    String translation,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text(tr(context, 'reportTranslation')),
-            content: Text(tr(context, 'reportTranslationConfirm')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(tr(context, 'cancel')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(tr(context, 'reportTranslation')),
-              ),
-            ],
-          ),
-    );
-    if (confirmed != true || !mounted) return;
-    final db = FirebaseFirestore.instance;
-    final report = db
-        .collection('conversations')
-        .doc(widget.conversationId)
-        .collection('messages')
-        .doc(msg['id'] as String)
-        .collection('translationReports')
-        .doc(_currentUser.uid);
-    final source = msg['sourceLang'] as String;
+  void _cancelReport() => setState(() {
+    _selectingReport = false;
+    _reportIds.clear();
+  });
+
+  Future<void> _reportTranslation() async {
+    final selected = _reportIds.toList(growable: false);
+    if (selected.isEmpty || _reportSending) return;
+    setState(() => _reportSending = true);
     try {
-      final added = await db.runTransaction((tx) async {
-        if ((await tx.get(report)).exists) return false;
-        tx.set(report, {
-          'original': msg['originalText'],
-          'source': source,
-          'target': source == 'ko' ? 'mn' : 'ko',
-          'translation': translation,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-        return true;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder:
+            (dialog) => AlertDialog(
+              title: Text(tr(dialog, 'reportTranslation')),
+              content: Text(tr(dialog, 'reportConversationConfirm')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog, false),
+                  child: Text(tr(dialog, 'cancel')),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, true),
+                  child: Text(tr(dialog, 'sendTranslationReport')),
+                ),
+              ],
+            ),
+      );
+      if (confirmed != true || !mounted) return;
+      await translationReportApi({
+        'action': 'submit',
+        'roomId': widget.conversationId,
+        'messageIds': selected,
       });
+      if (!mounted) return;
+      _cancelReport();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'translationReportSent'))),
+      );
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tr(
-                context,
-                added ? 'translationReportSent' : 'translationReportExists',
+          SnackBar(content: Text(tr(context, 'reportConversationFailed'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reportSending = false);
+    }
+  }
+
+  Widget _reportBar() {
+    final text =
+        _selectingReport ? 'selectTranslationReport' : 'translationReportHint';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFE5CF9F)),
+        color: const Color(0xFFFFF4DC),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr(context, text),
+              style: const TextStyle(color: Color(0xFF59421E)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.43,
+            ),
+            child: FilledButton(
+              onPressed:
+                  _selectingReport
+                      ? (_reportIds.isEmpty || _reportSending
+                          ? null
+                          : _reportTranslation)
+                      : () => setState(() => _selectingReport = true),
+              child: Text(
+                tr(
+                  context,
+                  _selectingReport
+                      ? 'sendTranslationReport'
+                      : 'reportTranslation',
+                ),
               ),
             ),
           ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(tr(context, errorKey(error)))));
-      }
-    }
+        ],
+      ),
+    );
   }
 
   Future<void> _retryTranslation(String messageId) async {
@@ -559,8 +593,15 @@ class ChatScreenState extends State<ChatScreen>
                   : Column(
                     children: [
                       _buildHeader(),
+                      _reportBar(),
                       Expanded(child: _buildMessagesStream()),
-                      _buildMessageInput(),
+                      if (_selectingReport)
+                        TextButton(
+                          onPressed: _reportSending ? null : _cancelReport,
+                          child: Text(tr(context, 'cancel')),
+                        )
+                      else
+                        _buildMessageInput(),
                     ],
                   ),
         ),
@@ -832,38 +873,53 @@ class ChatScreenState extends State<ChatScreen>
                   }
                 }
 
-                Widget buildBubble(String translation, String status) =>
-                    MessageBubble(
-                      key: ValueKey(msg['id']),
-                      senderId: msg['senderId'] as String,
-                      currentUserId: _currentUser.uid,
-                      originalText: msg['originalText'] as String,
-                      translatedText: translation,
-                      timestamp: dt,
-                      sourceLang: msg['sourceLang'] as String?,
-                      targetLang: msg['targetLang'] as String?,
-                      translationStatus: status,
-                      sent: msg['sent'] as bool,
-                      read: msg['read'] as bool,
-                      onReportTranslation:
-                          status == 'done' &&
-                                  translation.trim().isNotEmpty &&
-                                  msg['sourceLang'] != msg['targetLang']
-                              ? () => _reportTranslation(msg, translation)
-                              : null,
-                      onRetry:
-                          ((status == 'failed' &&
-                                          (msg['creditManaged'] == true ||
-                                              msg['retryAllowed'] == true)) ||
-                                      (msg['translationStatus'] == 'pending' &&
-                                          DateTime.now()
-                                                  .difference(dt)
-                                                  .inSeconds >
-                                              60)) &&
-                                  !_retrying.contains(msg['id'])
-                              ? () => _retryTranslation(msg['id'] as String)
-                              : null,
-                    );
+                Widget buildBubble(String translation, String status) {
+                  final id = msg['id'] as String;
+                  final bubble = MessageBubble(
+                    key: ValueKey(id),
+                    senderId: msg['senderId'] as String,
+                    currentUserId: _currentUser.uid,
+                    originalText: msg['originalText'] as String,
+                    translatedText: translation,
+                    timestamp: dt,
+                    sourceLang: msg['sourceLang'] as String?,
+                    targetLang: msg['targetLang'] as String?,
+                    translationStatus: status,
+                    sent: msg['sent'] as bool,
+                    read: msg['read'] as bool,
+                    singleLanguage: true,
+                    onRetry: ((status == 'failed' &&
+                              (msg['creditManaged'] == true || msg['retryAllowed'] == true)) ||
+                          (msg['translationStatus'] == 'pending' &&
+                              DateTime.now().difference(dt).inSeconds > 60)) &&
+                          !_retrying.contains(id)
+                      ? () => _retryTranslation(id)
+                      : null,
+                  );
+                  if (!_selectingReport ||
+                      msg['senderId'] == _currentUser.uid ||
+                      msg['targetLang'] != LanguageScope.of(context).code ||
+                      status != 'done' ||
+                      translation.trim().isEmpty) return bubble;
+                  return Row(
+                    children: [
+                      Checkbox(
+                        value: _reportIds.contains(id),
+                        semanticLabel: tr(context, 'selectTranslationReport'),
+                        onChanged: _reportSending ? null : (selected) {
+                          setState(() {
+                            if (selected == true && _reportIds.length < 50) {
+                              _reportIds.add(id);
+                            } else if (selected == false) {
+                              _reportIds.remove(id);
+                            }
+                          });
+                        },
+                      ),
+                      Expanded(child: bubble),
+                    ],
+                  );
+                }
 
                 final bubble =
                     msg['creditManaged'] == true

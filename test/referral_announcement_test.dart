@@ -34,6 +34,82 @@ class _DelayedPoster extends CachingAssetBundle {
 }
 
 void main() {
+  for (final role in ['ko', 'mn']) {
+    testWidgets(
+      '$role returning QA account uses its saved display language before its profile arrives',
+      (tester) async {
+        final languages = AppLanguage.instance;
+        final uid = 'returning-$role';
+        final display = role == 'ko' ? 'mn' : 'ko';
+        final mn = display == 'mn';
+        final artwork =
+            mn
+                ? 'assets/images/referral-announcement-mn.png'
+                : 'assets/images/referral-announcement.png';
+        final bundle = _DelayedPoster(artwork);
+        SharedPreferences.setMockInitialValues({
+          'tongyeok.language': role,
+          'tongyeok.displayLanguage.$uid': display,
+        });
+        await languages.initialize();
+        languages.keepAccountLanguageFor(null);
+        addTearDown(() => languages.keepAccountLanguageFor(null));
+        expect(languages.displayCode, role);
+        late BuildContext page;
+        await tester.pumpWidget(
+          LanguageScope(
+            child: MaterialApp(
+              home: DefaultAssetBundle(
+                bundle: bundle,
+                child: Builder(
+                  builder: (context) {
+                    page = context;
+                    return const Scaffold();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        unawaited(
+          showReferralAnnouncement(page, uid, previewAccountLanguage: role),
+        );
+        await tester.pump();
+        expect(bundle.requested.isCompleted, isTrue);
+        expect(find.byType(Dialog), findsNothing);
+        bundle.release.complete();
+        await tester.pump();
+        await tester.runAsync(
+          () => precacheImage(AssetImage(artwork, bundle: bundle), page),
+        );
+        await tester.pumpAndSettle();
+        void expectMatchingLanguage() {
+          expect(
+            (tester.widget<Image>(find.byType(Image)).image as AssetImage)
+                .assetName,
+            artwork,
+          );
+          expect(find.text(mn ? 'Найз нэмэх' : '친구 추가하기'), findsOneWidget);
+          expect(
+            find.textContaining(mn ? 'хоёулаа' : '두 분 모두'),
+            findsOneWidget,
+          );
+          expect(languages.displayCode, display);
+          expect(languages.code, role);
+        }
+
+        expectMatchingLanguage();
+        // Match the empty cache event and later account profile from Firestore.
+        languages.keepAccountLanguageFor(uid);
+        languages.useAccountLanguage(uid, role);
+        await tester.pumpAndSettle();
+        expectMatchingLanguage();
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+      },
+    );
+  }
   for (final language in ['ko', 'mn']) {
     testWidgets('$language shows poster and action together, then QR or SMS', (
       tester,

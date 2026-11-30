@@ -9,6 +9,7 @@ class MessageBubble extends StatefulWidget {
   final String? sourceLang, targetLang;
   final String translationStatus;
   final bool sent, read;
+  final bool singleLanguage;
   final VoidCallback? onRetry, onReportTranslation;
   const MessageBubble({
     super.key,
@@ -22,6 +23,7 @@ class MessageBubble extends StatefulWidget {
     this.translationStatus = 'pending',
     this.sent = true,
     this.read = false,
+    this.singleLanguage = false,
     this.onRetry,
     this.onReportTranslation,
   });
@@ -69,8 +71,10 @@ class _MessageBubbleState extends State<MessageBubble> {
     }
     final primaryReady = values[primary] != null;
     final always = ChatDisplayPreferences.instance.showOtherLanguage;
-    // Never hide the only available original while waiting for translation.
+    // In reviewable conversation views, keep a status placeholder until
+    // the recipient's own-language translation is available.
     final showSecondary =
+        !widget.singleLanguage &&
         (always || _expanded || !primaryReady) &&
         (widget.translationStatus != 'done' || values.containsKey(secondary));
     final color = mine ? Colors.white : const Color(0xFF172635);
@@ -182,7 +186,8 @@ class _MessageBubbleState extends State<MessageBubble> {
                       ),
                     ),
                   ),
-                  if (!always &&
+                  if (!widget.singleLanguage &&
+                      !always &&
                       primaryReady &&
                       (primary == 'mn' || secondary == source))
                     OutlinedButton.icon(
