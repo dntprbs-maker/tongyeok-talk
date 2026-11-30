@@ -217,7 +217,7 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
                         (phone, code) => compose({phone, code});
                       window.tongyeokComposeLocalizedReferralSms =
                         (phone, code, language) => compose({phone, code, language});
-                      if (${_android}) {
+                      if ($_android) {
                         window.tongyeokComposeGuestSms = guestLink => compose({guestLink});
                         window.tongyeokComposeGuestSmsTo =
                           (phone, guestLink) => compose({phone, guestLink});
