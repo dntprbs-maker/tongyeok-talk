@@ -15,3 +15,25 @@ external JSPromise<JSBoolean> _composeGuest(String link);
 bool get guestSmsAvailable => globalContext.has('tongyeokComposeGuestSms');
 Future<bool> composeGuestSms(String link) async =>
     (await _composeGuest(link).toDart).toDart;
+
+@JS('tongyeokComposeLocalizedReferralSms')
+external JSPromise<JSBoolean> _composeLocalized(
+  String phone,
+  String code,
+  String language,
+);
+
+Future<bool> composeLocalizedReferralSms(
+  String phone,
+  String code,
+  String language,
+) async {
+  try {
+    if (globalContext.has('tongyeokComposeLocalizedReferralSms')) {
+      return (await _composeLocalized(phone, code, language).toDart).toDart;
+    }
+    return referralSmsAvailable && await composeReferralSms(phone, code);
+  } catch (_) {
+    return false;
+  }
+}

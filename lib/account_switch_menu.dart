@@ -51,7 +51,7 @@ class AccountSwitchMenu extends StatelessWidget {
           children: [
             const Icon(Icons.swap_horiz, size: 18),
             const SizedBox(width: 4),
-            Text(labels[selected] ?? labels.values.last),
+            Flexible(child: Text(labels[selected] ?? labels.values.last, maxLines: 1, overflow: TextOverflow.ellipsis)),
             const Icon(Icons.arrow_drop_down, size: 18),
           ],
         ),
