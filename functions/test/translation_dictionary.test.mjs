@@ -4,11 +4,36 @@ import {test} from 'node:test';
 import {Firestore} from 'firebase-admin/firestore';
 import {assertFails, assertSucceeds, initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {doc, getDoc, serverTimestamp, setDoc} from 'firebase/firestore';
-import {dictionaryKey, dictionaryProvider} from '../worker_common/translation_dictionary.mjs';
+import {approvedVariantGroup, dictionaryKey, dictionaryProvider} from '../worker_common/translation_dictionary.mjs';
 import {openaiTranslationModel, translateWithOpenAI} from '../openai_translation.mjs';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('emulator_required');
 const projectId = 'demo-tongyeok-dictionary';
+
+test('verified question endings aggregate only across distinct messages', async t => {
+  const db = new Firestore({projectId: 'demo-tongyeok-dictionary-variants'});
+  t.after(() => db.terminate());
+  const input = {source: 'ko', target: 'mn'};
+  const a = '내일 몇 시에 만나요?';
+  const b = '내일 몇 시에 만날까요?';
+  assert.equal(approvedVariantGroup({...input, text: a}), approvedVariantGroup({...input, text: b}));
+  assert.notEqual(approvedVariantGroup({...input, text: a}), approvedVariantGroup({...input, text: '오늘 몇 시에 만날까요?'}));
+  assert.equal(approvedVariantGroup({...input, text: '몇 시까지 와야 해요?'}), null);
+  const messages = db.collection('conversations').doc().collection('messages');
+  const provider = async ({text}) => ({translation: text === a ? 'а' : 'б', actualModel: 'provider'});
+  for (let i = 0; i < 10; i++) {
+    const translate = dictionaryProvider(db, messages.doc(String(i)), provider);
+    const text = i < 6 ? a : b;
+    await translate({...input, text});
+    await translate({...input, text});
+  }
+  const history = await db.collection('_translationDictionaryHistory').get();
+  const [candidate] = history.docs.map(doc => doc.data());
+  assert.equal(candidate.count, 10);
+  assert.equal(candidate.variants[dictionaryKey({...input, text: a})].count, 6);
+  assert.equal(candidate.variants[dictionaryKey({...input, text: b})].count, 4);
+  assert.equal((await db.collection('_groupTranslationDictionary').doc(dictionaryKey({...input, text: b})).get()).data().approved, undefined);
+});
 
 test('member messages use zero or one request and preserve order, decimal points and whole-message corrections', async t => {
   const db = new Firestore({projectId: 'demo-tongyeok-sentences'});
