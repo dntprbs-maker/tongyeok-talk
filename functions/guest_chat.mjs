@@ -44,6 +44,43 @@ export async function joinGuestRoom(db,id,{secret,name,claim,now=Date.now()}){
  });
  return {token};
 }
+export async function joinAsMember(db, id, uid, secret, now = Date.now()) {
+ if (!uid || !/^[a-f0-9]{64}$/.test(secret ?? '')) throw Error('invalid_request');
+ const invite = guestRef(db, id), keys = privateRef(db, id);
+ return db.runTransaction(async tx => {
+  const [invitation, privateData] = await tx.getAll(invite, keys);
+  const room = invitation.data(), key = privateData.data();
+  if (!room || room.owner === uid || room.expiresAt?.toMillis() <= now) throw Error('session_closed');
+  if (!same(key?.inviteHash, hash(secret))) throw Error('session_closed');
+  const [owner, recipient] = await tx.getAll(db.doc('users/' + room.owner), db.doc('users/' + uid));
+  if (!owner.exists || owner.data()?.deleted || !recipient.exists || recipient.data()?.deleted ||
+      !['Korean', 'Mongolian'].includes(recipient.data()?.preferredLanguage)) {
+   throw Error('unauthenticated');
+  }
+  const participants = [uid, room.owner].sort();
+  const [ownBlock, peerBlock] = await tx.getAll(
+   db.doc(`users/${uid}/blockedUsers/${room.owner}`),
+   db.doc(`users/${room.owner}/blockedUsers/${uid}`),
+  );
+  if (ownBlock.data()?.blocked === true || peerBlock.data()?.blocked === true) throw Error('session_closed');
+  const peer = owner.data()?.displayName ?? owner.data()?.username ?? '';
+  if (room.status === 'member_joined' && key.memberUid === uid) {
+   return {conversationId: room.memberConversationId, peer};
+  }
+  if (room.status !== 'waiting') throw Error('session_closed');
+  const conversations = db.collection('conversations');
+  const direct = await tx.get(conversations.where('participants', '==', participants).limit(20));
+  const standard = direct.docs.find(doc => doc.data().isGroup !== true);
+  const conversation = standard?.ref ?? conversations.doc('invite_' + hash(JSON.stringify(participants)));
+  if (!standard && !(await tx.get(conversation)).exists) {
+   tx.create(conversation, {participants, lastMessage: '', timestamp: stamp()});
+  }
+  tx.update(invite, {status:'member_joined', memberConversationId:conversation.id,
+   guestName:recipient.data()?.displayName ?? '', updatedAt:stamp()});
+  tx.update(keys, {memberUid:uid});
+  return {conversationId:conversation.id, peer};
+ });
+}
 async function authorize(db,id,{uid,token},now=Date.now(),requireActive=true){
  const ref=guestRef(db,id),room=(await ref.get()).data();
  if(!room)throw Error('session_closed');

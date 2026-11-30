@@ -2,7 +2,7 @@ import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from '../node_modules/firebase-admin/lib/esm/app/index.js';
 import {getFirestore} from '../node_modules/firebase-admin/lib/esm/firestore/index.js';
-import {createGuestRoom,joinGuestRoom,sendGuestMessage,readGuestRoom,endGuestRoom,processGuestTranslation,acknowledgeGuestArchive} from '../guest_chat.mjs';
+import {createGuestRoom,joinGuestRoom,joinAsMember,sendGuestMessage,readGuestRoom,endGuestRoom,processGuestTranslation,acknowledgeGuestArchive} from '../guest_chat.mjs';
 import {guestPage} from '../guest_page.mjs';
 import {processCloudGuestEvent} from '../guest_cloud_translation.mjs';
 import vm from 'node:vm';
@@ -29,6 +29,29 @@ test('automatic QR entry is single-use, retryable only by the original browser, 
 const now=Date.now(),uid='guest-owner';
 before(async()=>{process.env.FIRESTORE_EMULATOR_HOST??='127.0.0.1:8088';app=initializeApp({projectId:'demo-guest-'+now});db=getFirestore(app);await db.doc('users/'+uid).set({displayName:'시험 회원',preferredLanguage:'Mongolian',rewardAdEnabled:true});await db.doc('translationWallets/'+uid).set({balance:4});});
 after(async()=>{await db.terminate();await deleteApp(app);});
+test('registered recipients reuse the direct conversation and cannot consume a blocked or already claimed invite', async () => {
+ const inviter='member-invite-owner', member='member-invite-recipient', other='member-invite-other';
+ await Promise.all([
+  db.doc('users/'+inviter).set({preferredLanguage:'Mongolian',displayName:'Owner'}),
+  db.doc('users/'+member).set({preferredLanguage:'Korean',displayName:'Recipient'}),
+  db.doc('users/'+other).set({preferredLanguage:'Korean'}),
+ ]);
+ const invite=await createGuestRoom(db,inviter,{now});
+ const blocker=db.doc(`users/${member}/blockedUsers/${inviter}`);
+ await blocker.set({blocked:true});
+ await assert.rejects(joinAsMember(db,invite.id,member,invite.secret,now),/session_closed/);
+ await blocker.set({blocked:false});
+ const prior=db.collection('conversations').doc();
+ await prior.set({participants:[inviter,member].sort(),lastMessage:''});
+ const result=await joinAsMember(db,invite.id,member,invite.secret,now);
+ assert.deepEqual(result,{conversationId:prior.id,peer:'Owner'});
+ assert.deepEqual(await joinAsMember(db,invite.id,member,invite.secret,now),result);
+ await assert.rejects(joinAsMember(db,invite.id,other,invite.secret,now),/session_closed/);
+ await assert.rejects(joinGuestRoom(db,invite.id,{secret:invite.secret,name:'Guest',now}),/session_closed/);
+ const room=(await db.doc('guestRooms/'+invite.id).get()).data();
+ assert.equal(room.memberConversationId,prior.id);
+ assert(!JSON.stringify(room).includes(invite.secret));
+});
 test('guest page compiles and is free of login/ad/history interfaces',()=>{
  new vm.Script(guestPage.match(/<script>([\s\S]*)<\/script>/)[1]);
  assert(!guestPage.includes('firebasejs'));assert(guestPage.includes('textContent'));assert(guestPage.includes('sessionStorage'));assert(!guestPage.includes('localStorage'));
