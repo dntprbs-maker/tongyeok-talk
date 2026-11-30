@@ -132,12 +132,21 @@ Future<void> showReferralAnnouncement(
   BuildContext context,
   String uid, {
   Future<Map<String, dynamic>> Function()? loadStatus,
+  String? previewAccountLanguage,
 }) async {
   if (_shownReferralAnnouncements.contains(uid) ||
       !_preparingReferralAnnouncements.add(uid)) {
     return;
   }
   try {
+    // The home screen can open this before the first profile snapshot arrives.
+    // For the two known preview accounts, restore their per-UID preference
+    // before deciding which poster to decode.
+    final languages = AppLanguage.instance;
+    if (previewAccountLanguage != null &&
+        languages.displayLanguageAccount != uid) {
+      languages.useAccountLanguage(uid, previewAccountLanguage);
+    }
     while (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
       final language = LanguageScope.of(context).displayCode;
       final poster = AssetImage(

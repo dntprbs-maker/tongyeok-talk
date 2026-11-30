@@ -45,6 +45,8 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
   double _startButtonHeight = 52;
   String? _registeredLanguage;
   final currentUser = FirebaseAuth.instance.currentUser!;
+  late final _previewAccountLanguage =
+      qaPreviewAccess.languageFor(Uri.base, currentUser.uid);
   StreamSubscription<Map<String, String>>? _aliasSubscription;
   Map<String, String> _aliases = const {};
   late final _contactNames = ContactNames.forAccount(currentUser.uid);
@@ -73,8 +75,11 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (_contactNames.available) await _offerContactSetup();
-      if (!mounted) return;
-      await showReferralAnnouncement(context, currentUser.uid);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != currentUser.uid) return;
+      await showReferralAnnouncement(
+        context, currentUser.uid,
+        previewAccountLanguage: _previewAccountLanguage,
+      );
       if (mounted) await _offerContactSetup();
     });
   }
@@ -145,14 +150,18 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         final language = profile?['preferredLanguage'];
         _registeredLanguage = language as String?;
         if ((profile?['canPickDisplayLanguage'] == true ||
-                qaPreviewAccess.languageFor(Uri.base, currentUser.uid) != null) &&
+                _previewAccountLanguage != null) &&
             (language == 'Korean' || language == 'Mongolian')) {
           AppLanguage.instance.useAccountLanguage(
             currentUser.uid,
             language == 'Mongolian' ? 'mn' : 'ko',
           );
         } else {
-          AppLanguage.instance.keepAccountLanguageFor(null);
+          // An intermediate empty profile must not reset the restored QA
+          // preference while this same user's server snapshot is in flight.
+          AppLanguage.instance.keepAccountLanguageFor(
+            _previewAccountLanguage == null ? null : currentUser.uid,
+          );
         }
         return snapshot;
       });
@@ -606,7 +615,7 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
         top: 8,
         bottom: ChatStartBar.clearance(_startButtonHeight),
         child: LanguageScope.of(context).displayLanguageAccount == currentUser.uid &&
-              qaPreviewAccess.languageFor(Uri.base, currentUser.uid) == null
+              _previewAccountLanguage == null
             ? MovableChatSwitcher(child: DisplayLanguageSwitcher(uid: currentUser.uid))
             : QaAccountSwitcher(user: currentUser, movable: true),
       ),
