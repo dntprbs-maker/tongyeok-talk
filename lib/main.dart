@@ -22,10 +22,12 @@ import 'referral_screen.dart';
 import 'qa_account_switcher.dart';
 import 'web_session_startup.dart';
 import 'web_phone_frame.dart';
+import 'conversation_invite.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final invite = kIsWeb ? ConversationInvite.fromAppLocation(Uri.base) : null;
   await initializeReferralLinks();
   await AppLanguage.instance.initialize();
   await ChatDisplayPreferences.instance.initialize();
@@ -44,6 +46,7 @@ Future<void> main() async {
               isLoggedIn: signedIn,
               needsPhone: needsPhone,
               startAtSignIn: startAtSignIn,
+              invite: invite,
             ),
       ),
     );
@@ -70,11 +73,13 @@ class MyApp extends StatelessWidget {
   final bool isLoggedIn;
   final bool needsPhone;
   final bool startAtSignIn;
+  final Uri? invite;
   const MyApp({
     super.key,
     required this.isLoggedIn,
     this.needsPhone = false,
     this.startAtSignIn = false,
+    this.invite,
   });
   @override
   Widget build(BuildContext context) {
@@ -105,7 +110,9 @@ class MyApp extends StatelessWidget {
                       settings: RouteSettings(name: initialRoute),
                       builder:
                           (_) =>
-                              needsPhone
+                              invite != null && !needsPhone
+                                  ? ConversationInvite(link: invite!, member: isLoggedIn)
+                                  : needsPhone
                                   ? const RegisterPhoneScreen()
                                   : isLoggedIn
                                   ? RecentConversationsScreen()

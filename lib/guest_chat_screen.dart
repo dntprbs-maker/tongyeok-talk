@@ -23,6 +23,7 @@ import 'chat_kind.dart';
 import 'local_archive.dart';
 import 'past_chats_screen.dart';
 import 'message_bubble.dart';
+import 'chat_screen.dart';
 import 'read_receipts.dart';
 
 const _guestBackendOverride = String.fromEnvironment('TONGYEOK_GUEST_BACKEND');
@@ -107,6 +108,8 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roomUpdates;
   String? _roomId;
   DateTime? _joinedRoomExpiry;
+  String? _memberConversationId;
+  String? _memberName;
   bool _openingChat = false;
 
   @override
@@ -144,6 +147,11 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
         .listen(
           (snapshot) {
             final room = snapshot.data();
+            if (!snapshot.metadata.isFromCache && room?['owner'] == ownerUid &&
+                room?['status'] == 'member_joined') {
+              _memberConversationId = room?['memberConversationId'] as String?;
+              _memberName = room?['guestName'] as String?;
+            }
             _joinedRoomExpiry =
                 !snapshot.metadata.isFromCache &&
                         !snapshot.metadata.hasPendingWrites &&
@@ -161,13 +169,18 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
   }
 
   void _openJoinedChat() {
+    final memberConversation = _memberConversationId;
+    if (memberConversation != null) {
+      _openChat(memberConversation, member: true);
+      return;
+    }
     final id = _roomId;
     if (id != null && _joinedRoomExpiry?.isAfter(DateTime.now()) == true) {
       _openChat(id);
     }
   }
 
-  void _openChat(String id) {
+  void _openChat(String id, {bool member = false}) {
     if (!mounted ||
         _openingChat ||
         _route?.isCurrent != true ||
@@ -179,7 +192,11 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
     _roomUpdates = null;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute<void>(builder: (_) => GuestMemberChat(id: id)),
+      MaterialPageRoute<void>(
+        builder: (_) => member
+            ? ChatScreen(conversationId: id, otherUserName: _memberName ?? '')
+            : GuestMemberChat(id: id),
+      ),
     );
   }
 
@@ -203,6 +220,10 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
       final link =
           '$origin/guest?room=${invite['id']}#invite=${invite['secret']}';
       return _inviteDialog(context, link, () async {
+        final recipient = widget.recipient;
+        if (recipient != null && sms.guestSmsToAvailable) {
+          return sms.composeGuestSmsTo(recipient, link);
+        }
         if (sms.guestSmsAvailable) return sms.composeGuestSms(link);
         return launchUrl(
           Uri(
@@ -280,6 +301,7 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                 ],
                 if (smsOnly &&
                     sms.guestSmsAvailable &&
+                    !sms.guestSmsToAvailable &&
                     widget.recipient != null) ...[
                   Text(tr(context, 'pasteGuestRecipient')),
                   TextButton.icon(

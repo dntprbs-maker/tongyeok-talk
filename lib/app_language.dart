@@ -481,6 +481,7 @@ const Map<String, List<String>> messages = {
   'showChatQr': ['QR 보여주기', 'QR код харуулах'],
   'showChatQrHint': ['옆에 있는 사람과 바로 시작', 'Хажууд байгаа хүнтэй шууд чатлах'],
   'findChatContact': ['전화번호 찾기', 'Утасны дугаараар хайх'],
+  'selectChatContact': ['주소록에서 이름·번호로 찾기', 'Харилцагчийн нэр, дугаараар хайх'],
   'findChatContactHint': ['번호를 아는 상대 검색', 'Дугаарыг нь мэддэг хүнээ хайх'],
   'sendChatLinkHint': [
     '떨어져 있는 상대에게 대화 링크 보내기',

@@ -11,6 +11,7 @@ import 'phone_identity.dart';
 import 'app_language.dart';
 import 'ui_errors.dart';
 import 'guest_chat_screen.dart';
+import 'contact_names_platform.dart';
 
 const _mobilePrefix = '010-';
 const _emptyPhone = TextEditingValue(
@@ -80,6 +81,30 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
   final List<Map<String, dynamic>> _selected = [];
   bool _group = false, _busy = false;
   String? _error;
+
+  bool get _canPickPhone => kIsWeb ? androidContactsAvailable :
+      defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _pickPhone() async {
+    if (_busy) return;
+    try {
+      final picked = kIsWeb
+          ? await requestAndroidContacts({'op': 'pickPhone'})
+          : await const MethodChannel('tongyeok/contacts').invokeMethod<String>('pickPhone');
+      if (!mounted || picked is! String) return;
+      final phone = PhoneIdentity.parseSearch(picked).e164;
+      final displayed = phone.startsWith('+8210')
+          ? '010-${phone.substring(5, 9)}-${phone.substring(9)}'
+          : phone;
+      _phone.value = TextEditingValue(
+        text: displayed,
+        selection: TextSelection.collapsed(offset: displayed.length),
+      );
+      await _find();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'phoneSearchHelp');
+    }
+  }
   @override
   void dispose() {
     _phone.dispose();
@@ -204,6 +229,12 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            if (_canPickPhone)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.contacts_outlined),
+                onPressed: _busy ? null : _pickPhone,
+                label: Text(tr(context, 'selectChatContact')),
+              ),
             if (widget.directSms) Text(tr(context, 'chatSmsNotice')),
             if (!widget.directSms)
               SwitchListTile(
