@@ -230,7 +230,7 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
             scheme: 'sms',
             path: widget.recipient?.replaceAll('-', ''),
             query:
-                'body=${Uri.encodeComponent("링크를 누르면 저와 한국어로 대화하실 수 있습니다.\n\n$link")}',
+                'body=${Uri.encodeComponent("안녕하세요. 통역톡에서 저와 문자로 대화해 주세요.\n아래 링크를 누르면 한국어로 대화할 수 있어요.\n\n$link")}',
           ),
           mode: LaunchMode.externalApplication,
         );

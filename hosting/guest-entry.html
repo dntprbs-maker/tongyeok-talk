@@ -12,23 +12,37 @@
 .entry-rules h3{font-size:15px;margin:0 0 5px}
 .entry-rules ul{padding-inline-start:20px;margin:0;font-size:14px}
 .entry-rules li+li{margin-top:4px}
+main{height:100dvh;min-height:0}
+header,form{flex-shrink:0}
+header{padding:10px 16px;background:white}
+#end{flex:none;background:#fff1ee;color:#8b3025;border:1px solid #e9b7ae;border-radius:10px;padding:8px 12px;font-weight:650}
+#end:hover{background:#ffe4df}
+#messages{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#rules{margin:8px 16px;padding:8px 12px}
+#rules summary{cursor:pointer;font-weight:650}
+#rules ul{margin-top:6px}
+#title{margin:4px 16px;padding:4px 12px;font-size:14px}
+#entry,#ended{overflow-y:auto}
+.language-emphasis{font-size:20px;font-weight:750}
+.bubble .original-toggle{display:block;margin-top:4px;font-size:12px;text-decoration:underline}
+.bubble .small:not([hidden]){margin-top:5px}
 </style>
 
 <main>
   <header>
     <img class="brand-icon" src="/mobile/icons/Icon-192.png" width="36" height="36" alt="">
     <h1>통역톡</h1>
-    <button id="end" class="plain hidden">대화 종료</button>
+    <button id="end" class="hidden">대화 닫기</button>
   </header>
   <section id="entry" class="notice" aria-live="polite">
     <span id="connecting">대화에 연결하고 있어요…</span>
     <button type="button" id="retry" class="hidden">다시 연결</button>
   </section>
-  <aside id="rules" class="entry-rules hidden"><strong>대화 안내</strong>
-    <ul><li>한국어로 쓰면 상대방에게 몽골어로 전달돼요.</li>
+  <details id="rules" class="entry-rules hidden" open><summary>대화 안내</summary>
+    <ul><li><strong class="language-emphasis">한국어로</strong> 쓰면 상대방에게 몽골어로 전달돼요.</li>
     <li>대화가 끝나면 손님은 기록을 다시 볼 수 없어요. 초대한 분의 휴대폰에는 대화가 남아요.</li>
     <li>번역권은 초대한 분이 사용해요.</li><li>이미 통역톡 회원이라면 앱에서 상대방 번호를 검색해 새 대화를 시작할 수 있어요.</li></ul>
-  </aside>
+  </details>
 <div id="title" class="notice hidden"></div><div id="error" class="error" role="alert"></div><div id="messages" class="hidden" aria-live="polite"></div>
 <section id="ended" class="hidden"><h2>대화가 종료되었습니다</h2><p>지난 대화는 다시 볼 수 없습니다. 다시 대화하려면 회원에게 새 초대를 요청해 주세요.</p></section>
 <form id="send" class="hidden"><div class="input-wrap"><textarea id="text" rows="1" placeholder="한국어로 입력하세요" aria-label="한국어로 입력하세요"></textarea><div id="count" class="small">0/50</div></div><button id="sendButton" disabled>전송</button></form></main>
@@ -56,7 +70,8 @@ function renderMessages(messages){
  const snapshot=JSON.stringify(messages);
  if(snapshot===renderedMessages)return;
  renderedMessages=snapshot;
- const nearBottom=innerHeight+scrollY>=document.body.scrollHeight-160;
+ const list=$('messages');
+ const nearBottom=list.scrollHeight-list.clientHeight-list.scrollTop<160;
  const bubbles=messages.map(message=>{
   const mine=message.sender==='guest';
   const translated=message.status==='done'&&Boolean(message.translation);
@@ -66,21 +81,21 @@ function renderMessages(messages){
   const primary=document.createElement('div');
   primary.textContent=mine?message.original:translated?message.translation:failed?'번역하지 못했습니다.':'번역 중…';
   bubble.append(primary);
-  if(translated){
+  if(!mine&&translated){
    const toggle=document.createElement('button');
    toggle.type='button';
-   toggle.className='plain';
+   toggle.className='plain original-toggle';
    toggle.style.color='inherit';
    const secondary=document.createElement('div');
    secondary.className='small';
    secondary.id='message-detail-'+message.id;
-   secondary.textContent=mine?message.translation:message.original;
+   secondary.textContent=message.original;
    toggle.setAttribute('aria-controls',secondary.id);
    function updateExpansion(){
     const expanded=expandedMessages.has(message.id);
     secondary.hidden=!expanded;
     toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent=expanded?'접기':mine?'번역문 보기':'원문 보기';
+    toggle.textContent=expanded?'상대가 쓴 말 접기':'상대가 쓴 말 보기';
    }
    toggle.onclick=()=>{
     if(!expandedMessages.delete(message.id))expandedMessages.add(message.id);
@@ -91,8 +106,8 @@ function renderMessages(messages){
   }
   return bubble;
  });
- $('messages').replaceChildren(...bubbles);
- if(nearBottom)scrollTo(0,document.body.scrollHeight);
+ list.replaceChildren(...bubbles);
+ if(nearBottom)list.scrollTop=list.scrollHeight;
 }
 async function poll(){if(closed)return;try{const data=await api('read',{});if(data.status!=='active'){finish();return;}$('title').textContent=data.ownerName+'님과 대화';$('title').classList.remove('hidden');renderMessages(data.messages);$('error').textContent='';}catch(e){if(['session_closed','unauthenticated'].includes(e.message)){finish();return;}fail(e);}timer=setTimeout(poll,4000);}
 function showChat(){$('entry').classList.add('hidden');for(const x of ['rules','messages','send','end'])$(x).classList.remove('hidden');poll();}
@@ -110,7 +125,19 @@ async function enter(){
   }finally{busy=false;}
 }
 $('retry').onclick=enter;
-$('text').oninput=()=>{const n=[...$('text').value].length;$('count').textContent=n+'/50';$('sendButton').disabled=busy||n>50||!$('text').value.trim();};
+function collapseGuide(){$('rules').open=false;}
+const messages=$('messages');
+messages.addEventListener('wheel',collapseGuide,{passive:true});
+let touchStart=null;
+messages.addEventListener('touchstart',event=>{touchStart=event.touches[0].clientY;},{passive:true});
+messages.addEventListener('touchmove',event=>{
+ if(touchStart!==null&&Math.abs(event.touches[0].clientY-touchStart)>8)collapseGuide();
+},{passive:true});
+messages.tabIndex=0;
+messages.addEventListener('keydown',event=>{
+ if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End'].includes(event.key))collapseGuide();
+});
+$('text').oninput=()=>{const n=[...$('text').value].length;if(n)collapseGuide();$('count').textContent=n+'/50';$('sendButton').disabled=busy||n>50||!$('text').value.trim();};
 let pendingId=null,pendingText=null;
 $('send').onsubmit=async e=>{e.preventDefault();if(busy||closed)return;const text=$('text').value;if(!text.trim()||[...text].length>50)return;if(pendingText!==text){pendingId=crypto.randomUUID();pendingText=text;}busy=true;$('text').oninput();try{await api('send',{messageId:pendingId,text});pendingId=null;pendingText=null;$('text').value='';clearTimeout(timer);await poll();}catch(e){if(e.message==='session_closed')finish();else fail(e);}finally{busy=false;$('text').oninput();}};
 $('end').onclick=async()=>{if(!confirm('대화를 종료할까요? 종료 후 지난 대화는 다시 볼 수 없습니다.'))return;try{await api('end',{});finish();}catch(e){fail(e);}};

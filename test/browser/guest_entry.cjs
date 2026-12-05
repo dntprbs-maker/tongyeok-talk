@@ -91,3 +91,31 @@ test('a closed or consumed invitation cannot show the composer', async t => {
   await page.locator('#ended').waitFor();
   assert.equal(calls.length, 1);
 });
+test('guest chat keeps its header visible and collapses the guide without hiding it', async t => {
+  const messages = Array.from({ length: 24 }, (_, i) => ({
+    id: String(i), sender: i === 0 ? 'guest' : 'owner',
+    original: i === 0 ? '제가 보낸 말' : '상대 원문 ' + i,
+    translation: i === 0 ? '숨겨야 할 번역' : '받은 말 ' + i,
+    status: 'done',
+  }));
+  const { page } = await guest(t, call => ({
+    body: call.action === 'enter' ? { token } : { ...room, messages },
+  }));
+  await page.goto(invite);
+  await page.getByText('받은 말 23', { exact: true }).waitFor();
+  const rules = page.locator('#rules');
+  assert.equal(await rules.evaluate(el => el.open), true);
+  await page.locator('#messages').hover();
+  await page.mouse.wheel(0, -250);
+  await page.waitForFunction(() => !document.querySelector('#rules').open);
+  assert.equal(await page.locator('header').evaluate(el => el.getBoundingClientRect().top), 0);
+  await rules.locator('summary').click();
+  assert.equal(await rules.evaluate(el => el.open), true);
+  await page.locator('#text').fill('안녕하세요');
+  assert.equal(await rules.evaluate(el => el.open), false);
+  assert.equal(await page.getByText('숨겨야 할 번역').count(), 0);
+  assert.equal(await page.getByText('상대 원문 23', { exact: true }).isVisible(), false);
+  await page.locator('.bubble').last().getByRole('button', { name: '상대가 쓴 말 보기' }).click();
+  assert.equal(await page.getByText('상대 원문 23', { exact: true }).isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: '대화 닫기' }).isVisible(), true);
+});
