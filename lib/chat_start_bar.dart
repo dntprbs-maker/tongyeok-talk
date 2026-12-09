@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'app_language.dart';
 import 'chat_menu_dialog.dart';
 
-enum ChatStartMethod { qr, search, sms }
+enum ChatStartMethod { qr, search }
 
 class ChatStartBar extends StatelessWidget {
   const ChatStartBar({
@@ -75,7 +75,7 @@ Future<ChatStartMethod?> chooseChatStart(BuildContext context) {
             _startOption(
               dialogContext,
               Icons.qr_code_2,
-              'showChatQr',
+              'startWithQr',
               'showChatQrHint',
               ChatStartMethod.qr,
             ),
@@ -83,17 +83,9 @@ Future<ChatStartMethod?> chooseChatStart(BuildContext context) {
             _startOption(
               dialogContext,
               Icons.search,
-              'findChatContact',
+              'startWithPhone',
               'findChatContactHint',
               ChatStartMethod.search,
-            ),
-            const SizedBox(height: 8),
-            _startOption(
-              dialogContext,
-              Icons.sms_outlined,
-              'sendChatLink',
-              'sendChatLinkHint',
-              ChatStartMethod.sms,
             ),
           ],
         ),

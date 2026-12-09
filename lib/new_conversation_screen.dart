@@ -35,10 +35,9 @@ class _PhoneSearchFormatter extends TextInputFormatter {
     if (input.isEmpty || (oldValue.text == _mobilePrefix && input == '010')) {
       return _emptyPhone;
     }
-    final suffix =
-        input.startsWith(_mobilePrefix)
-            ? input.substring(_mobilePrefix.length)
-            : input;
+    final suffix = input.startsWith(_mobilePrefix)
+        ? input.substring(_mobilePrefix.length)
+        : input;
     final digits = suffix.replaceAll('-', '');
     final String formatted;
     if (digits.length == 11 && digits.startsWith('010')) {
@@ -82,15 +81,28 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
   bool _group = false, _busy = false;
   String? _error;
 
-  bool get _canPickPhone => kIsWeb ? androidContactsAvailable :
-      defaultTargetPlatform == TargetPlatform.android;
+  bool get _canPickPhone => kIsWeb
+      ? androidContactsAvailable
+      : defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _phoneConversation => widget.smsSearch && !widget.directSms;
+
+  bool get _validPhone {
+    try {
+      PhoneIdentity.parseSearch(_phone.text);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
 
   Future<void> _pickPhone() async {
     if (_busy) return;
     try {
       final picked = kIsWeb
           ? await requestAndroidContacts({'op': 'pickPhone'})
-          : await const MethodChannel('tongyeok/contacts').invokeMethod<String>('pickPhone');
+          : await const MethodChannel('tongyeok/contacts')
+                .invokeMethod<String>('pickPhone');
       if (!mounted || picked is! String) return;
       final phone = PhoneIdentity.parseSearch(picked).e164;
       final displayed = phone.startsWith('+8210')
@@ -100,11 +112,16 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         text: displayed,
         selection: TextSelection.collapsed(offset: displayed.length),
       );
-      await _find();
+      if (_phoneConversation) {
+        setState(() => _error = null);
+      } else {
+        await _find();
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'phoneSearchHelp');
     }
   }
+
   @override
   void dispose() {
     _phone.dispose();
@@ -161,11 +178,8 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute<void>(
-              builder:
-                  (_) => ChatScreen(
-                    conversationId: cid,
-                    otherUserName: _name(user),
-                  ),
+              builder: (_) =>
+                  ChatScreen(conversationId: cid, otherUserName: _name(user)),
             ),
           );
         }
@@ -206,8 +220,8 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
-            builder:
-                (_) => ChatScreen(conversationId: room.id, otherUserName: name),
+            builder: (_) =>
+                ChatScreen(conversationId: room.id, otherUserName: name),
           ),
         );
       }
@@ -220,8 +234,19 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _phoneConversation ? const Color(0xFFFCF6F2) : null,
     appBar: AppBar(
-      title: Text(tr(context, widget.directSms ? 'sendChatLink' : 'newChat')),
+      backgroundColor: _phoneConversation ? const Color(0xFFFCF6F2) : null,
+      title: Text(
+        tr(
+          context,
+          _phoneConversation
+              ? 'phoneConversationTitle'
+              : widget.directSms
+              ? 'sendChatLink'
+              : 'newChat',
+        ),
+      ),
     ),
     body: Center(
       child: ConstrainedBox(
@@ -229,123 +254,170 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            if (_canPickPhone)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.contacts_outlined),
-                onPressed: _busy ? null : _pickPhone,
-                label: Text(tr(context, 'selectChatContact')),
-              ),
-            if (widget.directSms) Text(tr(context, 'chatSmsNotice')),
-            if (!widget.directSms)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr(context, 'groupChat')),
-                value: _group,
-                onChanged: _busy ? null : (v) => setState(() => _group = v),
-              ),
-            const SizedBox(height: 16),
-            if (!widget.smsSearch && widget.allowGuest)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.qr_code_2),
-                label: Text(tr(context, 'guestInvite')),
-                onPressed: () => showGuestInvite(context),
-              ),
-            const SizedBox(height: 20),
-            ExcludeSemantics(
-              child: Text(
-                tr(context, 'searchPhone'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              label: tr(context, 'searchPhone'),
-              child: TextField(
-                key: const ValueKey('search-phone'),
-                controller: _phone,
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-                autofocus:
-                    kIsWeb || defaultTargetPlatform != TargetPlatform.android,
-                inputFormatters: const [_PhoneSearchFormatter()],
-                enabled: !_busy,
-                keyboardType: TextInputType.phone,
-                onSubmitted: (_) => _find(),
-                decoration: const InputDecoration(
-                  hintText: '1234-5678',
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 18,
+            if (_phoneConversation)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4ECFA),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _fields(context),
                   ),
-                  constraints: BoxConstraints(minHeight: 58),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr(context, 'phoneSearchHelp'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _busy ? null : _find,
-              child: Text(
-                tr(
-                  context,
-                  widget.directSms
-                      ? 'sendChatLink'
-                      : _group
-                      ? 'addParticipant'
-                      : 'startChat',
-                ),
-              ),
-            ),
-            if (_error != null)
+              )
+            else
+              ..._fields(context),
+            if (_phoneConversation)
               Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(
-                  tr(context, _error!),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                padding: const EdgeInsets.only(top: 30),
+                child: Image.asset(
+                  'assets/images/phone-conversation.webp',
+                  excludeFromSemantics: true,
                 ),
               ),
-            if (_group) ...[
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children:
-                    _selected
-                        .map(
-                          (u) => InputChip(
-                            label: Text(_name(u)),
-                            deleteButtonTooltipMessage: tr(
-                              context,
-                              'removeParticipant',
-                            ),
-                            onDeleted:
-                                _busy
-                                    ? null
-                                    : () => setState(() => _selected.remove(u)),
-                          ),
-                        )
-                        .toList(),
-              ),
-              if (_selected.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 20),
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : _createGroup,
-                    icon: const Icon(Icons.group_add_outlined),
-                    label: Text(tr(context, 'createGroup')),
-                  ),
-                ),
-            ],
           ],
         ),
       ),
     ),
   );
+
+  List<Widget> _fields(BuildContext context) => [
+    if (_canPickPhone && !_phoneConversation)
+      OutlinedButton.icon(
+        icon: const Icon(Icons.contacts_outlined),
+        onPressed: _busy ? null : _pickPhone,
+        label: Text(tr(context, 'selectChatContact')),
+      ),
+    if (widget.directSms) Text(tr(context, 'chatSmsNotice')),
+    if (!widget.directSms && !_phoneConversation)
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(tr(context, 'groupChat')),
+        value: _group,
+        onChanged: _busy ? null : (v) => setState(() => _group = v),
+      ),
+    if (!_phoneConversation) const SizedBox(height: 16),
+    if (!widget.smsSearch && widget.allowGuest)
+      OutlinedButton.icon(
+        icon: const Icon(Icons.qr_code_2),
+        label: Text(tr(context, 'guestInvite')),
+        onPressed: () => showGuestInvite(context),
+      ),
+    if (!_phoneConversation) const SizedBox(height: 20),
+    ExcludeSemantics(
+      child: Text(
+        tr(context, 'searchPhone'),
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+    ),
+    const SizedBox(height: 8),
+    Semantics(
+      label: tr(context, 'searchPhone'),
+      child: TextField(
+        key: const ValueKey('search-phone'),
+        controller: _phone,
+        onChanged: (_) {
+          if (_phoneConversation || _error != null) {
+            setState(() => _error = null);
+          }
+        },
+        autofocus:
+            !_phoneConversation &&
+            (kIsWeb || defaultTargetPlatform != TargetPlatform.android),
+        inputFormatters: const [_PhoneSearchFormatter()],
+        enabled: !_busy,
+        keyboardType: TextInputType.phone,
+        onSubmitted: (_) {
+          if (!_phoneConversation || _validPhone) _find();
+        },
+        decoration: InputDecoration(
+          filled: _phoneConversation ? true : null,
+          fillColor: _phoneConversation ? Colors.white : null,
+          hintText: '1234-5678',
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 18,
+          ),
+          constraints: const BoxConstraints(minHeight: 58),
+        ),
+      ),
+    ),
+    const SizedBox(height: 8),
+    Text(
+      tr(context, 'phoneSearchHelp'),
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+    const SizedBox(height: 20),
+    if (_phoneConversation && _canPickPhone) ...[
+      OutlinedButton.icon(
+        icon: const Icon(Icons.contacts_outlined),
+        onPressed: _busy ? null : _pickPhone,
+        label: Text(tr(context, 'pickPhoneContact')),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(50),
+          foregroundColor: const Color(0xFF505593),
+        ),
+      ),
+      const SizedBox(height: 16),
+    ],
+    FilledButton(
+      onPressed: _busy || (_phoneConversation && !_validPhone) ? null : _find,
+      style: _phoneConversation
+          ? FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              backgroundColor: const Color(0xFF53588F),
+              foregroundColor: Colors.white,
+            )
+          : null,
+      child: Text(
+        tr(
+          context,
+          widget.directSms
+              ? 'sendChatLink'
+              : _group
+              ? 'addParticipant'
+              : 'startChat',
+        ),
+      ),
+    ),
+    if (_error != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(
+          tr(context, _error!),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+    if (_group) ...[
+      const SizedBox(height: 20),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: _selected
+            .map(
+              (u) => InputChip(
+                label: Text(_name(u)),
+                deleteButtonTooltipMessage: tr(context, 'removeParticipant'),
+                onDeleted: _busy
+                    ? null
+                    : () => setState(() => _selected.remove(u)),
+              ),
+            )
+            .toList(),
+      ),
+      if (_selected.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: FilledButton.icon(
+            onPressed: _busy ? null : _createGroup,
+            icon: const Icon(Icons.group_add_outlined),
+            label: Text(tr(context, 'createGroup')),
+          ),
+        ),
+    ],
+  ];
 }

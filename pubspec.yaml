@@ -79,6 +79,8 @@ flutter:
     #   - images/a_dot_burr.jpeg
     #   - images/a_dot_ham.jpeg
     assets:
+        - assets/images/qr-conversation.webp
+        - assets/images/phone-conversation.webp
         - assets/images/BridgeChat.png
         - assets/images/interpreter-talk.png
         - assets/images/referral-announcement.png

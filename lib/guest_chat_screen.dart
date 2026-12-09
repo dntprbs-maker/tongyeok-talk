@@ -147,7 +147,8 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
         .listen(
           (snapshot) {
             final room = snapshot.data();
-            if (!snapshot.metadata.isFromCache && room?['owner'] == ownerUid &&
+            if (!snapshot.metadata.isFromCache &&
+                room?['owner'] == ownerUid &&
                 room?['status'] == 'member_joined') {
               _memberConversationId = room?['memberConversationId'] as String?;
               _memberName = room?['guestName'] as String?;
@@ -193,9 +194,14 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => member
-            ? ChatScreen(conversationId: id, otherUserName: _memberName ?? '')
-            : GuestMemberChat(id: id),
+        builder:
+            (_) =>
+                member
+                    ? ChatScreen(
+                      conversationId: id,
+                      otherUserName: _memberName ?? '',
+                    )
+                    : GuestMemberChat(id: id),
       ),
     );
   }
@@ -246,59 +252,110 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
     final bool smsOnly = widget.smsOnly;
     final theme = Theme.of(context);
 
+    if (!smsOnly) {
+      return Dialog.fullscreen(
+        backgroundColor: const Color(0xFFFCF6F2),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Энэ дэлгэцийг ярилцах хүндээ үзүүлнэ үү.',
+                          ),
+                        ),
+                        CloseButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFF101F48)),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF101F48),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: '저와 '),
+                                    TextSpan(
+                                      text: '문자로 대화',
+                                      style: TextStyle(
+                                        color: Color(0xFFB8F4D4),
+                                      ),
+                                    ),
+                                    TextSpan(text: '해 주세요.'),
+                                  ],
+                                ),
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Image.asset(
+                            'assets/images/qr-conversation.webp',
+                            height: 138,
+                            excludeFromSemantics: true,
+                          ),
+                          const Text(
+                            '저는 몽골어를 쓰고 서로 각자의 언어로 읽을 수 있어요.\n아래 QR코드를 스캔하면 대화를 시작할 수 있어요.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 10),
+                          QrImageView(
+                            data: link,
+                            size: 180,
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.all(14),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Нөгөө хүн нэгдэхэд чат автоматаар нээгдэнэ.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return ChatMenuDialog(
       title: tr(context, smsOnly ? 'startWithSms' : 'startWithQr'),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final double qrSize =
-              constraints.hasBoundedWidth
-                  ? (constraints.maxWidth - 32).clamp(1.0, 220.0).toDouble()
-                  : 220.0;
           return SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!smsOnly) ...[
-                  Text.rich(
-                    const TextSpan(
-                      children: [
-                        TextSpan(text: '이 QR코드를 찍으면\n저와 '),
-                        TextSpan(
-                          text: '한국어로',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF214EB3),
-                          ),
-                        ),
-                        TextSpan(text: '\n카카오톡처럼 대화할 수 있습니다.'),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(color: Colors.white),
-                      child: QrImageView(
-                        data: link,
-                        size: qrSize,
-                        backgroundColor: Colors.white,
-                        eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: Colors.black,
-                        ),
-                        dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
                 if (smsOnly &&
                     sms.guestSmsAvailable &&
                     !sms.guestSmsToAvailable &&
