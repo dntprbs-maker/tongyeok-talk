@@ -323,7 +323,7 @@ class _TongyeokWebShellState extends State<TongyeokWebShell> {
         (phone == null || phone is String && isReferralPhone(phone))) {
       body = validatedConversationInvite(Uri.tryParse(guestLink)) == null
           ? null
-          : '링크를 누르면 저와 한국어로 대화하실 수 있습니다.\n\n$guestLink';
+          : '안녕하세요. 통역톡에서 저와 문자로 대화해 주세요.\n아래 링크를 누르면 한국어로 대화할 수 있어요.\n\n$guestLink';
       recipient = phone as String? ?? '';
     } else if (guestLink == null && phone is String && isReferralPhone(phone) &&
         code is String && isReferralCode(code)) {
