@@ -1,6 +1,8 @@
 import {fulfillAccountDeletion,deletionPolicy} from './account_deletion.mjs';
 import {grantCredits} from './worker_common/translation_credits.mjs';
 
+import {searchMembers} from './member_admin_search.mjs';
+
 const adminUid='tongyeok-member-admin';
 
 export async function memberAdminHandler(req,res,{auth,db}) {
@@ -17,6 +19,15 @@ export async function memberAdminHandler(req,res,{auth,db}) {
   if(actor.uid!==adminUid||actor.memberAdmin!==true) return res.status(403).json({error:'forbidden'});
 
   const {uid,action,amount,reason,eventId,confirmation}=req.body||{};
+  if(action==='search') {
+    try {
+      return res.json(await searchMembers(db,req.body));
+    } catch(error) {
+      if(error.message==='invalid_search') return res.status(400).json({error:'invalid_search'});
+      console.error('Member search failed',error.code||error.name);
+      return res.status(500).json({error:'operation_failed'});
+    }
+  }
   if(typeof uid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||uid===adminUid) {
     return res.status(400).json({error:'invalid_member'});
   }
