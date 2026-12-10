@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>회원 관리 · 통역톡</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#132c3c;background:#eef4f5}
+body{margin:0} header{background:#123247;color:white;padding:18px max(20px,calc((100% - 960px)/2))}
+main{max-width:960px;margin:28px auto;padding:0 20px}
+section,form{background:white;padding:24px;border:1px solid #cbdce0;border-radius:14px}
+form{max-width:400px} h1{margin:0;font-size:1.5rem}
+label{display:block;margin-bottom:14px} input{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:10px;border:1px solid #6b828c;border-radius:7px;font:inherit}
+button{font:inherit;background:#096b66;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default} .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;margin:12px 0} th,td{text-align:left;padding:10px;border-bottom:1px solid #dce6e8}
+.table{overflow:auto} #status{min-height:1.5em}
+</style>
+<header>통역톡</header>
+<main>
+<h1>회원 관리</h1>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="login" hidden>
+<label>관리자 아이디<input id="adminId" value="010-0000-0001" autocomplete="username" inputmode="tel" required></label>
+<label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+<button>로그인</button>
+</form>
+<section id="members" hidden aria-label="가입 회원">
+<div class="bar"><strong>가입 회원</strong><button id="logout">로그아웃</button></div>
+<div class="table"><table><thead><tr><th>이름</th><th>언어</th><th>가입일</th><th>상태</th><th>관리</th></tr></thead><tbody id="rows"></tbody></table></div>
+<button id="next" hidden>다음 50명</button>
+</section>
+<dialog id="history">
+<h2 id="history-title"></h2>
+<p id="history-content" style="white-space:pre-line"></p>
+<form method="dialog"><button>닫기</button></form>
+</dialog>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+<script src="/__/firebase/init.js" defer></script>
+<script src="/member-admin.js" defer></script>
+</html>

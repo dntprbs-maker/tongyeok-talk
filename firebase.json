@@ -14,6 +14,7 @@
       ]}
     ],
     "rewrites": [
+      {"source": "/member-admin-api", "function": {"functionId": "memberAdminApi", "region": "asia-northeast3"}},
       {"source": "/i", "destination": "/friend-invite.html"},
       {"source": "/review-auth", "function": {"functionId": "mobileAuthExchange", "region": "asia-northeast3"}},
       {"source": "/translation-report", "function": {"functionId": "translationReportApi", "region": "asia-northeast3"}},
