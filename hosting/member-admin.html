@@ -15,10 +15,25 @@ button{font:inherit;background:#096b66;color:white;border:0;border-radius:7px;pa
 button:disabled{opacity:.55;cursor:default} .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 table{border-collapse:collapse;width:100%;margin:12px 0} th,td{text-align:left;padding:10px;border-bottom:1px solid #dce6e8}
 .table{overflow:auto} #status{min-height:1.5em}
+#rows{list-style:none;padding:0;margin:8px 0;border:1px solid #cbdce0;border-radius:10px;overflow:hidden}
+#rows li{border-bottom:1px solid #dce6e8}
+#rows li:last-child{border-bottom:0}
+#rows li:nth-child(even){background:#eff5f5}
+summary{min-height:39px;box-sizing:border-box;display:flex;gap:8px;align-items:center;padding:5px 10px;cursor:pointer;list-style:none}
+summary::after{content:'›';margin-left:3px;color:#086b66;font-size:1.2em}
+summary::-webkit-details-marker{display:none}
+summary strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+summary span{margin-left:auto;font-size:.8rem;white-space:nowrap}
+.row-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px}
+.row-actions small{width:100%}
+.row-actions button,#logout{padding:6px 8px;font-size:.85rem}
+.row-actions .danger{background:white;color:#a5262d;border:1px solid currentColor}
+#status{margin:4px 0;font-size:.85rem}
+#status:empty{display:none}
+@media(max-width:600px){header{padding:9px 14px}main{margin:7px auto;padding:0 10px}section{padding:8px}h1{font-size:1.2rem}#member-search{padding:7px 9px}}
 </style>
 <header>통역톡</header>
 <main>
-<h1>회원 관리</h1>
 <p id="status" role="status" aria-live="polite"></p>
 <form id="login" hidden>
 <label>관리자 아이디<input id="adminId" value="010-0000-0001" autocomplete="username" inputmode="tel" required></label>
@@ -26,9 +41,10 @@ table{border-collapse:collapse;width:100%;margin:12px 0} th,td{text-align:left;p
 <button>로그인</button>
 </form>
 <section id="members" hidden aria-label="가입 회원">
-<div class="bar"><strong>가입 회원</strong><button id="logout">로그아웃</button></div>
-<div class="table"><table><thead><tr><th>이름</th><th>언어</th><th>가입일</th><th>상태</th><th>관리</th></tr></thead><tbody id="rows"></tbody></table></div>
-<button id="next" hidden>다음 50명</button>
+<div class="bar"><h1>회원 관리</h1><button id="logout">로그아웃</button></div>
+<input id="member-search" type="search" autocomplete="off" maxlength="64" aria-label="이름 또는 전화번호로 검색" placeholder="이름 또는 전화번호로 검색">
+<ul id="rows" aria-label="회원 목록"></ul>
+<button id="next" hidden>회원 더 보기</button>
 </section>
 <dialog id="history">
 <h2 id="history-title"></h2>
@@ -38,7 +54,6 @@ table{border-collapse:collapse;width:100%;margin:12px 0} th,td{text-align:left;p
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
 <script src="/__/firebase/init.js" defer></script>
 <script src="/member-admin.js" defer></script>
 </html>

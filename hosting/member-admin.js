@@ -6,7 +6,6 @@ const login = get('login');
 const members = get('members');
 const rows = get('rows');
 const next = get('next');
-const pageSize = 50;
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' });
 let cursor;
 
@@ -15,7 +14,6 @@ if (!globalThis.firebase?.apps?.length) {
 } else {
   const app = firebase.initializeApp(firebase.app().options, "member-admin");
   const auth = app.auth();
-  const db = app.firestore();
 
   const pendingGrants = new Map();
 
@@ -89,59 +87,133 @@ if (!globalThis.firebase?.apps?.length) {
     statusText('지급을 확인했습니다. 잔여 ' + result.balance + '문장');
   }
 
-  async function deleteMember(uid, name, pageStart) {
+  async function deleteMember(uid, name) {
     if (!confirm(name + ' 회원의 계정을 삭제할까요? 로그인, 연락처, 이용권이 삭제되며 공동 대화 기록은 보존됩니다.')) return;
     if (prompt('계정 삭제를 확인하려면 ‘삭제’를 입력해 주세요.') !== '삭제') return;
     const result = await memberAction(uid, 'delete', { confirmation: uid });
     if (!result) return;
-    await loadPage(auth.currentUser, pageStart);
+    resetList();
     statusText('계정 탈퇴 처리가 완료됐습니다.');
   }
 
-  async function loadPage(user, after) {
+  const search = get('member-search');
+  let generation = 0;
+  let pending = false;
+  let timer;
+
+  function formatPhone(value) {
+    if (!/^[+\d\s().-]+$/.test(value)) return value;
+    let digits = value.replace(/\D/g, '');
+    if (digits.startsWith('8210')) digits = '0' + digits.slice(2);
+    if (!digits.startsWith('010')) return value;
+    return [digits.slice(0, 3), digits.slice(3, 7), digits.slice(7)].filter(Boolean).join('-');
+  }
+
+  function makeMemberRow(member) {
+    const row = document.createElement('li');
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const name = member.displayName || '회원';
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    const meta = document.createElement('span');
+    const language = { Korean: '한국어', Mongolian: '몽골어' }[member.preferredLanguage];
+    meta.textContent = [member.phone && formatPhone(member.phone), language, member.deleted && '탈퇴'].filter(Boolean).join(' · ');
+    summary.append(strong, meta);
+    details.append(summary);
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    if (member.createdAt) {
+      const joined = document.createElement('small');
+      joined.textContent = '가입일 ' + dateFormat.format(new Date(member.createdAt));
+      actions.append(joined);
+    }
+    actions.append(memberButton('활동 기록', () => showHistory(member.id, name)));
+    if (!member.deleted) actions.append(memberButton('이용권 지급', () => giveCredits(member.id, name)));
+    const removal = memberButton(member.deleted ? '탈퇴 처리 확인' : '계정 삭제', () => deleteMember(member.id, name));
+    removal.className = 'danger';
+    actions.append(removal);
+    details.append(actions);
+    row.append(details);
+    return row;
+  }
+
+  async function loadPage(user, after, version = generation) {
+    if (!user || pending) return;
+    pending = true;
     next.disabled = true;
     statusText('회원 목록을 불러오는 중입니다.');
     try {
-      let query = db.collection('users').orderBy(firebase.firestore.FieldPath.documentId()).limit(pageSize);
-      if (after) query = query.startAfter(after);
-      const result = await query.get({ source: 'server' });
-      if (auth.currentUser !== user) return;
-      if (!result.empty) {
-        const page = document.createDocumentFragment();
-        for (const doc of result.docs) {
-          const member = doc.data();
-          const row = document.createElement('tr');
-          const language = { Korean: '한국어', Mongolian: '몽골어' }[member.preferredLanguage];
-          const date = member.createdAt?.toDate?.();
-          for (const value of [member.displayName || '—', language || '—', date ? dateFormat.format(date) : '—', member.deleted ? '탈퇴' : '가입']) {
-            const cell = document.createElement('td');
-            cell.textContent = value;
-            row.append(cell);
-          }
-          const actions = document.createElement('td');
-          const name = member.displayName || '회원';
-          actions.append(memberButton('활동 기록', () => showHistory(doc.id, name)));
-          if (!member.deleted) actions.append(' ', memberButton('이용권 지급', () => giveCredits(doc.id, name)));
-          actions.append(' ', memberButton(member.deleted ? '탈퇴 처리 확인' : '계정 삭제', () => deleteMember(doc.id, name, after)));
-          row.append(actions);
-          page.append(row);
-        }
-        rows.replaceChildren(page);
-        cursor = result.docs.at(-1);
-      }
-      next.hidden = result.size < pageSize;
-      statusText(result.empty ? (after ? '마지막 페이지입니다.' : '가입 회원이 없습니다.') : '');
+      const result = await memberAction(null, 'search', { query: search.value, after });
+      if (!result || auth.currentUser !== user || version !== generation) return;
+      rows.append(...result.members.map(makeMemberRow));
+      cursor = result.next;
+      next.hidden = cursor === null;
+      statusText(rows.children.length ? '' : '검색 결과가 없습니다.');
     } catch {
-      if (auth.currentUser === user) statusText('회원 목록을 불러오지 못했습니다.');
+      if (auth.currentUser === user && version === generation) {
+        statusText('회원 목록을 불러오지 못했습니다.');
+        next.hidden = false;
+      }
     } finally {
-      next.disabled = false;
+      if (version === generation) {
+        pending = false;
+        next.disabled = false;
+      }
     }
   }
+
+  function resetList({ delay = 0 } = {}) {
+    clearTimeout(timer);
+    generation += 1;
+    const version = generation;
+    pending = false;
+    cursor = null;
+    rows.replaceChildren();
+    next.hidden = true;
+    const value = search.value.trim();
+    if (/^[+\d\s().-]+$/.test(value) && value.replace(/\D/g, '').length < 4) {
+      statusText('전화번호를 4자리 이상 입력하세요.');
+      return;
+    }
+    const user = auth.currentUser;
+    if (delay) timer = setTimeout(() => loadPage(user, null, version), delay);
+    else void loadPage(user, null, version);
+  }
+
+  search.addEventListener('input', event => {
+    if (event.isComposing) return;
+    const position = search.selectionStart;
+    const count = search.value.slice(0, position).replace(/\D/g, '').length;
+    const formatted = formatPhone(search.value);
+    if (formatted !== search.value) {
+      search.value = formatted;
+      let caret = 0;
+      let digits = 0;
+      while (caret < formatted.length && digits < count) {
+        if (/\d/.test(formatted[caret++])) digits++;
+      }
+      search.setSelectionRange(caret, caret);
+    }
+    resetList({ delay: 300 });
+  });
+  search.addEventListener('compositionend', () => resetList({ delay: 300 }));
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && cursor !== null) void loadPage(auth.currentUser, cursor);
+    }, { rootMargin: '120px' }).observe(next);
+  }
+
 
   auth.onAuthStateChanged(async user => {
     members.hidden = true;
     rows.replaceChildren();
-    cursor = undefined;
+    clearTimeout(timer);
+    generation += 1;
+    pending = false;
+    cursor = null;
+    search.value = '';
+    if (get('history').open) get('history').close();
     if (!user) {
       login.hidden = false;
       return;
@@ -152,7 +224,7 @@ if (!globalThis.firebase?.apps?.length) {
       if (auth.currentUser !== user) return;
       if (token.claims.memberAdmin === true) {
         members.hidden = false;
-        await loadPage(user);
+        resetList();
         return;
       }
     } catch {
