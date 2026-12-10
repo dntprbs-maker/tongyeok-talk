@@ -9,7 +9,12 @@ import {grantReferral, recordReferralActivity} from './referrals.mjs';
 import {rewardHandler} from './http.mjs';
 import {PROJECT,IOS_AD_UNITS} from './rewards.mjs';
 
+import {memberAdminHandler} from './member_admin.mjs';
+
 initializeApp();
+export const memberAdminApi=onRequest({
+  region:'asia-northeast3',minInstances:0,maxInstances:2,timeoutSeconds:120,cors:false,
+}, (req,res)=>memberAdminHandler(req,res,{auth:getAuth(),db:getFirestore()}));
 const referralRuntime = {
   region:'asia-northeast3',
   serviceAccount:'tongyeok-ad-rewards@tongyeok-talk-lab-20261024.iam.gserviceaccount.com',

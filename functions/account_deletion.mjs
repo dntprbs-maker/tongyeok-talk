@@ -28,12 +28,15 @@ export async function fulfillAccountDeletion(db,auth,{uid,dryRun=true}={}){
  ]);
  if(dryRun)return {dryRun:true,sharedRoomsPreserved:rooms.size,phoneMappings:phones.size,policy:deletionPolicy};
  // The tombstone blocks future Firestore access even with an old ID token.
- await db.runTransaction(async tx=>{
+ const proceed=await db.runTransaction(async tx=>{
   const current=await tx.get(request);
-  if(!['requested','processing'].includes(current.data()?.status))throw Error('invalid_request_status');
+  if(!['requested','processing','completed'].includes(current.data()?.status))throw Error('invalid_request_status');
+  if(current.data()?.status==='completed') return false;
   tx.set(profile,{deleted:true,deletedAt:new Date()});
   tx.update(request,{status:'processing'});
+  return true;
  });
+ if(!proceed)return {status:'completed',alreadyCompleted:true};
  try{await auth.updateUser(uid,{disabled:true});}catch(e){if(e.code!=='auth/user-not-found')throw e;}
  // Prefixes are derived solely from the verified request owner, not input paths.
  for(const collection of await profile.listCollections())await db.recursiveDelete(collection);
@@ -71,6 +74,6 @@ export async function fulfillAccountDeletion(db,auth,{uid,dryRun=true}={}){
  try{await auth.deleteUser(uid);}catch(e){if(e.code!=='auth/user-not-found')throw e;}
  // Keep a minimal pseudonymous receipt to make retries safe, without phone,
  // name, credentials, device tokens or a copy of the previous profile.
- await request.set({uid,status:'completed',policy:deletionPolicy,completedAt:new Date()});
+ await request.set({uid,status:'completed',policy:deletionPolicy,completedAt:new Date(),...(r.data().requestedByAdmin?{requestedByAdmin:r.data().requestedByAdmin}:{})});
  return {status:'completed',sharedRoomsPreserved:rooms.size,sharedMessagesDeleted:0};
 }

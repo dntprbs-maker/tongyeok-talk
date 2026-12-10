@@ -11,7 +11,7 @@ export function creditRefs(db,room,message,recipient){
  const id=key(`${room}/${message}/${recipient}`);
  return {id,claim:db.collection('_translationClaims').doc(id),access:db.doc(`conversations/${room}/messages/${message}/creditTranslations/${recipient}`)};
 }
-export async function grantCredits(db,{uid,amount,reason,eventId}){
+export async function grantCredits(db,{uid,amount,reason,eventId,grantedBy}){
  if(!uid||uid.includes('/')||!Number.isSafeInteger(amount)||amount<=0||amount>1000000||!reason?.trim()||!eventId?.trim())throw Error('invalid_credit_grant');
  const wallet=db.doc(`translationWallets/${uid}`),entry=wallet.collection('entries').doc(key(`manual:${eventId}`));
  return db.runTransaction(async tx=>{
@@ -20,7 +20,7 @@ export async function grantCredits(db,{uid,amount,reason,eventId}){
   if(e.exists){if(e.data().amount!==amount||e.data().reason!==reason)throw Error('credit_event_conflict');return {duplicate:true,balance:w.data()?.balance??0};}
   const balance=(w.data()?.balance??0)+amount;
   tx.set(wallet,{balance,reserved:w.data()?.reserved??0,updatedAt:stamp()},{merge:true});
-  tx.create(entry,{type:'grant',source:'company_manual',amount,reason,eventId,createdAt:stamp()});
+  tx.create(entry,{type:'grant',source:'company_manual',amount,reason,eventId,...(grantedBy?{grantedBy}:{}),createdAt:stamp()});
   return {duplicate:false,balance};
  });
 }
