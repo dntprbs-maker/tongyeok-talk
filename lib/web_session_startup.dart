@@ -118,6 +118,7 @@ class _WebSessionStartupState extends State<WebSessionStartup>
     final profile = FirebaseFirestore.instance.collection('users').doc(uid);
     const server = GetOptions(source: Source.server);
     try {
+      final qaSession = isQaTestSession(user);
       final destination = await resolveStartupSession(
         uid: uid,
         currentUid:
@@ -128,7 +129,7 @@ class _WebSessionStartupState extends State<WebSessionStartup>
           return snapshot.exists && snapshot.data()?['deleted'] != true;
         },
         signOut: _auth.signOut,
-        isQaSession: () => isQaTestSession(user),
+        isQaSession: () => qaSession,
         hasPhoneOnServer: () => AuthService().hasRegisteredPhone(user, server),
       );
       // The auth stream handles sign-out and changes of account independently.

@@ -46,6 +46,7 @@ class ChatScreenState extends State<ChatScreen>
   bool _isInitialLoad = true;
   bool _isGroupChat = false;
   bool _sending = false;
+  final _confirmedOutgoingIds = <String>{};
   bool _selectingReport = false, _reportSending = false;
   final Set<String> _reportIds = {};
   int _messageLimit = 2000;
@@ -353,7 +354,8 @@ class ChatScreenState extends State<ChatScreen>
           .collection('conversations')
           .doc(widget.conversationId);
       final batch = FirebaseFirestore.instance.batch();
-      batch.set(room.collection('messages').doc(), {
+      final message = room.collection('messages').doc();
+      batch.set(message, {
         'senderId': _currentUser.uid,
         'originalText': text,
         'translations': <String, String>{},
@@ -365,6 +367,11 @@ class ChatScreenState extends State<ChatScreen>
         'timestamp': FieldValue.serverTimestamp(),
       });
       await batch.commit();
+      if (!mounted) return;
+      _confirmedOutgoingIds.add(message.id);
+      if (_confirmedOutgoingIds.length > MessageHistory.pageSize) {
+        _confirmedOutgoingIds.remove(_confirmedOutgoingIds.first);
+      }
       _messageController.clear();
     } catch (e) {
       if (mounted) {
@@ -778,7 +785,8 @@ class ChatScreenState extends State<ChatScreen>
                 'id': doc.id,
                 'translationStatus': status,
                 'creditManaged': data['creditManaged'] == true,
-                'sent': !doc.metadata.hasPendingWrites,
+                'sent': !doc.metadata.hasPendingWrites ||
+                    (isMe && _confirmedOutgoingIds.contains(doc.id)),
                 'read': isMe && others > 0,
                 'retryAllowed':
                     (data['translationAttempts'] as num? ?? 0) < 3 &&

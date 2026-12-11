@@ -28,12 +28,15 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final invite = kIsWeb ? ConversationInvite.fromAppLocation(Uri.base) : null;
-  await initializeReferralLinks();
-  await AppLanguage.instance.initialize();
-  await ChatDisplayPreferences.instance.initialize();
-  await initializeDateFormatting('ko');
-  await initializeDateFormatting('mn');
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Future.wait<void>([
+    initializeReferralLinks(),
+    AppLanguage.instance.initialize(),
+    ChatDisplayPreferences.instance.initialize(),
+    initializeDateFormatting('ko'),
+    initializeDateFormatting('mn'),
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+        .then<void>((_) {}),
+  ]);
   if (kIsWeb) await enableWebChatCache();
   FirebaseAuth.instance.authStateChanges().listen((user) {
     AppLanguage.instance.keepAccountLanguageFor(user?.uid);
