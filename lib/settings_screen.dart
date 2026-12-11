@@ -1,6 +1,10 @@
 import 'chat_menu_dialog.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'qa_preview_access.dart';
 
 import 'referral_screen.dart';
 import 'app_language.dart';
@@ -418,6 +422,8 @@ class _SettingsScreenState extends State<SettingsScreen>
               tr(context, 'pushTitle'),
               _openPush,
             ),
+            if (qaPreviewAccess.allows(Uri.base))
+              _item(Icons.system_update, _previewUpdateLabel, _openPreviewUpdate),
             const Divider(),
             _item(
               Icons.logout,
@@ -439,6 +445,48 @@ class _SettingsScreenState extends State<SettingsScreen>
       ),
     ),
   );
+
+  static final _previewDownload = Uri.https(
+    'drive.google.com',
+    '/file/d/13Dy-Re0ZY6-trJo7GkJR5gG3NU4q-1po/view',
+  );
+
+  bool get _mongolian => Localizations.localeOf(context).languageCode == 'mn';
+
+  String get _previewUpdateLabel => _mongolian ? 'Апп шинэчлэх' : '앱 업데이트';
+
+  void _openPreviewUpdate() {
+    final mongolian = _mongolian;
+    _showDetails(
+      _previewUpdateLabel,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(mongolian ? 'Туршилтын хувилбар 2011' : '개발판 2011'),
+          const SizedBox(height: 8),
+          Text(mongolian
+              ? 'Холбоос нээгдэхгүй бол хуулж аваад Chrome дээр нээнэ үү.'
+              : '다운로드 화면이 열리지 않으면 링크를 복사해 크롬에서 열어 주세요.'),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => launchUrl(_previewDownload, webOnlyWindowName: '_blank'),
+            child: Text(mongolian ? 'Татах' : '다운로드 열기'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: _previewDownload.toString()));
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(mongolian ? 'Холбоосыг хууллаа' : '업데이트 링크를 복사했습니다.'),
+              ));
+            },
+            child: Text(mongolian ? 'Холбоос хуулах' : '링크 복사'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _item(IconData icon, String title, VoidCallback? action) => ListTile(
     leading: Icon(icon),

@@ -17,9 +17,13 @@ if (!entry.includes('<base href="/mobile/">') ||
     !bootstrap.includes('"mainJsPath":"main.dart.js"')) {
   throw Error('Expected a Flutter JavaScript build for /mobile/');
 }
+const mainName = `main.${buildId}.dart.js`;
+const bootstrapName = `flutter_bootstrap.${buildId}.js`;
+
 cpSync(source, destination, {recursive: true});
-writeFileSync(resolve(destination, 'flutter_bootstrap.js'),
-  bootstrap.replace('"mainJsPath":"main.dart.js"', `"mainJsPath":"main.dart.js?v=${buildId}"`));
+writeFileSync(resolve(destination, mainName), dartCode);
+writeFileSync(resolve(destination, bootstrapName),
+  bootstrap.replace('"mainJsPath":"main.dart.js"', `"mainJsPath":"${mainName}"`));
 writeFileSync(resolve(destination, 'index.html'),
-  entry.replace('src="flutter_bootstrap.js"', `src="flutter_bootstrap.js?v=${buildId}"`));
+  entry.replace('src="flutter_bootstrap.js"', `src="${bootstrapName}"`));
 console.log(`Staged mobile web build ${buildId}`);
