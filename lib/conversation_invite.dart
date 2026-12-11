@@ -11,6 +11,9 @@ class ConversationInvite extends StatefulWidget {
   final Uri link;
   final bool member;
 
+  static bool isMemberOnly(Uri? link) =>
+      link?.queryParameters['room']?.startsWith('6d656d626572') ?? false;
+
   static Uri? fromAppLocation(Uri location) {
     final route = Uri.tryParse(location.fragment);
     if (route == null || route.path != '/joinInvite' || route.hasAuthority ||
@@ -40,6 +43,10 @@ class _ConversationInviteState extends State<ConversationInvite> {
     setState(() => _failed = false);
     try {
       final link = widget.link;
+      if (!widget.member && ConversationInvite.isMemberOnly(link)) {
+        Navigator.of(context).pushReplacementNamed('/auth');
+        return;
+      }
       if (!widget.member) {
         if (!await launchUrl(link, webOnlyWindowName: '_self')) {
           throw StateError('unavailable');

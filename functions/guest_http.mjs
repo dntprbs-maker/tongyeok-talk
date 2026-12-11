@@ -18,13 +18,14 @@ export async function guestHttp(req,res,{db,authenticate}){
   let body=req.body;if(!body||typeof body==='string'||Buffer.isBuffer(body)){let raw=body?.toString()??'';if(!raw)for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>18000)throw Error('invalid_request');}body=JSON.parse(raw);}
   if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid_request');
   const action=url.pathname.replace('/guest-api/','');
-  const fields={create:[],enter:['id','secret','claim'],join:['id','secret','name','confirmed'],'join-member':['id','secret'],read:['id'],send:['id','text','messageId'],end:['id'],ack:['id','ids']};
+  const fields={create:[],'create-member':[],enter:['id','secret','claim'],join:['id','secret','name','confirmed'],'join-member':['id','secret'],read:['id'],send:['id','text','messageId'],end:['id'],ack:['id','ids']};
   if(!fields[action]||Object.keys(body).some(k=>!fields[action].includes(k)))throw Error('invalid_request');
   const token=req.headers.authorization?.replace(/^Bearer /,'');let uid;
   if(action!=='join'&&token&&!/^[a-f0-9]{64}$/.test(token)){try{uid=(await authenticate(token)).uid;}catch{/* An opaque guest token is checked only inside its session. */}}
-  if(['create','ack','join-member'].includes(action)&&!uid)throw Error('unauthenticated');
+  if(['create','create-member','ack','join-member'].includes(action)&&!uid)throw Error('unauthenticated');
   const identity={uid,token};let result;
   if(action==='create')result=await createGuestRoom(db,uid,{pilotOnly:true});
+  if(action==='create-member')result=await createGuestRoom(db,uid,{memberOnly:true});
   if(action==='join-member')result=await joinAsMember(db,body.id,uid,body.secret);
   if(action==='enter'){if(typeof body.claim!=='string')throw Error('invalid_request');result=await joinGuestRoom(db,body.id,{secret:body.secret,claim:body.claim,name:'손님'});}
   if(action==='join'){if(body.confirmed!==true)throw Error('invalid_request');result=await joinGuestRoom(db,body.id,body);}

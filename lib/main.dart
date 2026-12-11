@@ -133,7 +133,10 @@ class MyApp extends StatelessWidget {
                           ModalRoute.of(context)?.settings.arguments as bool? ??
                           false,
                     ),
-                '/recentConversations': (_) => RecentConversationsScreen(),
+                '/recentConversations': (_) =>
+                    invite != null && ConversationInvite.isMemberOnly(invite)
+                        ? ConversationInvite(link: invite!, member: true)
+                        : RecentConversationsScreen(),
                 '/registerPhone': (_) => const RegisterPhoneScreen(),
                 '/newConversation': (_) => const NewConversationScreen(),
                 '/pastChats':

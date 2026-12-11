@@ -86,17 +86,19 @@ String guestError(Object error) =>
 Future<void> showGuestInvite(
   BuildContext context, {
   bool smsOnly = false,
+  bool memberOnly = false,
   String? recipient,
 }) => showDialog<void>(
   context: context,
   barrierColor: const Color(0xAB101827),
-  builder: (_) => GuestInviteScreen(smsOnly: smsOnly, recipient: recipient),
+  builder: (_) => GuestInviteScreen(smsOnly: smsOnly, recipient: recipient, memberOnly: memberOnly),
 );
 
 class GuestInviteScreen extends StatefulWidget {
   final bool smsOnly;
+  final bool memberOnly;
   final String? recipient;
-  const GuestInviteScreen({super.key, this.smsOnly = false, this.recipient});
+  const GuestInviteScreen({super.key, this.smsOnly = false, this.recipient, this.memberOnly = false});
   @override
   State<GuestInviteScreen> createState() => _GuestInviteScreenState();
 }
@@ -134,7 +136,7 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
 
   Future<Map<String, dynamic>> _createInvite() async {
     final ownerUid = _ownerUid;
-    final invite = await guestApi('create', {});
+    final invite = await guestApi(widget.memberOnly ? 'create-member' : 'create', {});
     if (!mounted || FirebaseAuth.instance.currentUser?.uid != ownerUid) {
       return invite;
     }
@@ -252,6 +254,19 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
     final bool smsOnly = widget.smsOnly;
     final theme = Theme.of(context);
 
+    if (widget.memberOnly) {
+      return ChatMenuDialog(
+        title: tr(context, 'startWithQr'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(tr(context, 'memberQrShow')),
+            QrImageView(data: link, size: 200, backgroundColor: Colors.white),
+            Text(tr(context, 'memberQrScan'), textAlign: TextAlign.center),
+          ],
+        ),
+      );
+    }
     if (!smsOnly) {
       return Dialog.fullscreen(
         backgroundColor: const Color(0xFFFCF6F2),

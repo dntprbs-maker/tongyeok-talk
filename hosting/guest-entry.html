@@ -48,6 +48,10 @@ header{padding:10px 16px;background:white}
 <form id="send" class="hidden"><div class="input-wrap"><textarea id="text" rows="1" placeholder="한국어로 입력하세요" aria-label="한국어로 입력하세요"></textarea><div id="count" class="small">0/50</div></div><button id="sendButton" disabled>전송</button></form></main>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const root='';const id=new URLSearchParams(location.search).get('room');const params=new URLSearchParams(location.hash.slice(1));let invite=params.get('invite');let token=null,timer=null,busy=false,closed=false;
+if (/^6d656d626572[a-f0-9]{28}$/.test(id ?? '') && /^[a-f0-9]{64}$/.test(invite ?? '')) {
+  location.replace('/mobile/#/joinInvite?room='+id+'&invite='+invite);
+  return;
+}
 const storageKey='tt-active-guest-'+id;
 const pendingKey=storageKey+'-opening';
 let claim=null;

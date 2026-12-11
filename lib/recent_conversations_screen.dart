@@ -266,13 +266,7 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
     final choice = await chooseChatStart(context);
     if (!mounted || choice == null) return;
     if (choice == ChatStartMethod.qr) {
-      if (canInviteGuest) {
-        await showGuestInvite(context);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr(context, 'memberQrUnavailable'))),
-        );
-      }
+      await showGuestInvite(context, memberOnly: !canInviteGuest);
     } else {
       await Navigator.push<void>(
         context,

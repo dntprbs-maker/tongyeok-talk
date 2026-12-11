@@ -146,3 +146,17 @@ test('cloud trial ignores ordinary messages, consumes one credit on replay, and 
  assert.equal((await wallet.get()).data().balance,3);
  assert.equal((await wallet.get()).data().reserved,0);
 });
+
+test('Korean QR opens a member conversation and cannot be claimed as a web guest', async () => {
+ const owner='korean-qr-owner', recipient='korean-qr-recipient';
+ await Promise.all([
+  db.doc('users/'+owner).set({preferredLanguage:'Korean'}),
+  db.doc('users/'+recipient).set({preferredLanguage:'Mongolian'}),
+ ]);
+ const invite=await createGuestRoom(db,owner,{now,memberOnly:true});
+ await assert.rejects(joinGuestRoom(db,invite.id,{secret:invite.secret,name:'Guest',now}),/session_closed/);
+ const joined=await joinAsMember(db,invite.id,recipient,invite.secret,now);
+ const room=(await db.doc('conversations/'+joined.conversationId).get()).data();
+ assert.deepEqual(room.participants,[owner,recipient].sort());
+ assert.deepEqual(await joinAsMember(db,invite.id,recipient,invite.secret,now),joined);
+});

@@ -9,18 +9,18 @@ export const guestRef=(db,id)=>{if(!/^[a-f0-9]{40}$/.test(id??''))throw Error('i
 const active=(room,now)=>room.status==='active'&&room.expiresAt.toMillis()>now;
 const privateRef=(db,id)=>db.doc(`_guestSecrets/${id}`);
 export function guestOpen(room,now=Date.now()){return ['waiting','active'].includes(room?.status)&&room.expiresAt?.toMillis()>now;}
-export async function createGuestRoom(db,uid,{now=Date.now(),pilotOnly=false}={}){
+export async function createGuestRoom(db,uid,{now=Date.now(),pilotOnly=false,memberOnly=false}={}){
  const profile=(await db.doc(`users/${uid}`).get()).data();
  if(!profile||profile.deleted)throw Error('unauthenticated');
- if(pilotOnly&&profile.rewardAdEnabled!==true)throw Error('pilot_only');
+ if(!memberOnly&&pilotOnly&&profile.rewardAdEnabled!==true)throw Error('pilot_only');
  // The Mongolian member sponsors BOTH directions. No day pass on the guest.
- if(profile.preferredLanguage!=='Mongolian')throw Error('mongolian_member_required');
- const id=randomBytes(20).toString('hex'),secret=guestSecret();
+ if(profile.preferredLanguage!==(memberOnly?'Korean':'Mongolian'))throw Error('mongolian_member_required');
+ const id=memberOnly?'6d656d626572'+randomBytes(14).toString('hex'):randomBytes(20).toString('hex'),secret=guestSecret();
  await db.runTransaction(async tx=>{
   const limit=db.doc(`_guestLimits/${uid}`),old=await tx.get(limit);
   if(now-(old.data()?.createdAt?.toMillis()??0)<10000)throw Error('rate_limited');
   tx.set(limit,{createdAt:Timestamp.fromMillis(now)});
-  tx.create(guestRef(db,id),{owner:uid,ownerName:profile.displayName||'회원',ownerLanguage:'mn',guestName:'',status:'waiting',createdAt:Timestamp.fromMillis(now),updatedAt:Timestamp.fromMillis(now),expiresAt:Timestamp.fromMillis(now+86400000),count:0});
+  tx.create(guestRef(db,id),{owner:uid,ownerName:profile.displayName||'회원',ownerLanguage:memberOnly?'ko':'mn',...(memberOnly?{memberOnly:true}:{}),guestName:'',status:'waiting',createdAt:Timestamp.fromMillis(now),updatedAt:Timestamp.fromMillis(now),expiresAt:Timestamp.fromMillis(now+86400000),count:0});
   tx.create(privateRef(db,id),{inviteHash:hash(secret)});
  });
  return {id,secret};
@@ -33,7 +33,7 @@ export async function joinGuestRoom(db,id,{secret,name,claim,now=Date.now()}){
  const guestHash = hash(token), room=guestRef(db,id), keys=privateRef(db,id);
  await db.runTransaction(async tx=>{
   const [r,k]=await tx.getAll(room,keys), data=r.data();
-  if(!data || !guestOpen(data,now))throw Error('session_closed');
+  if(!data || data.memberOnly || !guestOpen(data,now))throw Error('session_closed');
   const retry = claim !== undefined && active(data,now) && same(k.data()?.guestHash,guestHash);
   if(!retry && (data.status!=='waiting' || !same(k.data()?.inviteHash,hash(secret))))throw Error('session_closed');
   const owner=await tx.get(db.doc(`users/${data.owner}`));
