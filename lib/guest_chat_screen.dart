@@ -88,11 +88,36 @@ Future<void> showGuestInvite(
   bool smsOnly = false,
   bool memberOnly = false,
   String? recipient,
-}) => showDialog<void>(
-  context: context,
-  barrierColor: const Color(0xAB101827),
-  builder: (_) => GuestInviteScreen(smsOnly: smsOnly, recipient: recipient, memberOnly: memberOnly),
-);
+}) async {
+  if (!smsOnly) {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(
+          memberOnly
+              ? '확인을 누르면 나오는 화면을 대화 상대에게 보여주세요.'
+              : '«Батлах» товчийг дараад гарч ирэх дэлгэцийг ярилцах хүндээ үзүүлээрэй.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(memberOnly ? '확인' : 'Батлах'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+  }
+  await showDialog<void>(
+    context: context,
+    barrierColor: const Color(0xAB101827),
+    builder: (_) => GuestInviteScreen(
+      smsOnly: smsOnly,
+      recipient: recipient,
+      memberOnly: memberOnly,
+    ),
+  );
+}
 
 class GuestInviteScreen extends StatefulWidget {
   final bool smsOnly;
@@ -260,7 +285,6 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(tr(context, 'memberQrShow')),
             QrImageView(data: link, size: 200, backgroundColor: Colors.white),
             Text(tr(context, 'memberQrScan'), textAlign: TextAlign.center),
           ],
@@ -278,17 +302,11 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                 constraints: const BoxConstraints(maxWidth: 430),
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Энэ дэлгэцийг ярилцах хүндээ үзүүлнэ үү.',
-                          ),
-                        ),
-                        CloseButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: CloseButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Container(
@@ -347,11 +365,6 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Нөгөө хүн нэгдэхэд чат автоматаар нээгдэнэ.',
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
