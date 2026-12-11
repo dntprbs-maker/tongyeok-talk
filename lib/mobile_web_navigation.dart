@@ -6,13 +6,20 @@ const socialLocalPreview =
 const _androidPreviewHost = String.fromEnvironment('TONGYEOK_ANDROID_PREVIEW_HOST');
 const _publishedHost = 'tongyeok-talk-lab-20261024.web.app';
 
-String get mobileTongyeokHost =>
-    kDebugMode &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        RegExp(r'^tongyeok-talk-lab-20261024--android(?:2009|2010)-[a-z0-9]+\.web\.app$')
-            .hasMatch(_androidPreviewHost)
-    ? _androidPreviewHost
-    : _publishedHost;
+String get mobileTongyeokHost {
+  const build = String.fromEnvironment('TONGYEOK_BUILD_NUMBER');
+  if (defaultTargetPlatform == TargetPlatform.iOS && build == '3011') {
+    // TestFlight 3011 shares the same hosted QA features as Android 2011.
+    return 'tongyeok-talk-lab-20261024--android2010-oqe1xgt8.web.app';
+  }
+  if (kDebugMode &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      RegExp(r'^tongyeok-talk-lab-20261024--android(?:2009|2010)-[a-z0-9]+\.web\.app$')
+          .hasMatch(_androidPreviewHost)) {
+    return _androidPreviewHost;
+  }
+  return _publishedHost;
+}
 
 bool isTongyeokMobilePage(Uri uri) =>
     uri.scheme == 'https' &&
