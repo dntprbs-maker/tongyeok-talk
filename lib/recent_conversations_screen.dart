@@ -263,13 +263,16 @@ class _RecentConversationsScreenState extends State<RecentConversationsScreen>
 
   Future<void> _startConversation() async {
     final canInviteGuest = _registeredLanguage == 'Mongolian';
-    final choice =
-        canInviteGuest
-            ? await chooseChatStart(context)
-            : ChatStartMethod.search;
+    final choice = await chooseChatStart(context);
     if (!mounted || choice == null) return;
     if (choice == ChatStartMethod.qr) {
-      await showGuestInvite(context);
+      if (canInviteGuest) {
+        await showGuestInvite(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'memberQrUnavailable'))),
+        );
+      }
     } else {
       await Navigator.push<void>(
         context,
