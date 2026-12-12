@@ -94,8 +94,13 @@ Future<void> showGuestInvite(
       context: context,
       builder:
           (dialogContext) => AlertDialog(
-            content: Text(
+            content: Image.asset(
               memberOnly
+                  ? 'assets/images/qr-confirm-guide-ko.png'
+                  : 'assets/images/qr-confirm-guide-mn.png',
+              width: 280,
+              fit: BoxFit.contain,
+              semanticLabel: memberOnly
                   ? '확인을 누르면 나오는 화면을 대화 상대에게 보여주세요.'
                   : '«Батлах» товчийг дараад гарч ирэх дэлгэцийг ярилцах хүндээ үзүүлээрэй.',
             ),

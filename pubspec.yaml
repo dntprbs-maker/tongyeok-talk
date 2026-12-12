@@ -81,6 +81,8 @@ flutter:
     assets:
         - assets/images/qr-conversation.webp
         - assets/images/qr-invite-korean-guide.png
+        - assets/images/qr-confirm-guide-ko.png
+        - assets/images/qr-confirm-guide-mn.png
         - assets/images/phone-conversation.webp
         - assets/images/BridgeChat.png
         - assets/images/interpreter-talk.png
