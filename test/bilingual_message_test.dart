@@ -37,167 +37,24 @@ void main() {
       ),
     ),
   );
-  testWidgets(
-    'Korean preference shows Korean first for both source directions',
-    (t) async {
+  for (final language in ['ko', 'mn']) {
+    testWidgets('shows only the viewer language ($language)', (tester) async {
+      await AppLanguage.instance.select(language);
       for (final source in ['ko', 'mn']) {
-        await t.pumpWidget(bubble(source: source));
-        await t.pumpAndSettle();
+        await tester.pumpWidget(bubble(source: source));
+        await tester.pumpAndSettle();
         expect(
-          t.getTopLeft(find.textContaining('청소해 주세요', findRichText: true)).dy,
-          lessThan(
-            t
-                .getTopLeft(
-                  find.textContaining('Цэвэрлээрэй', findRichText: true),
-                )
-                .dy,
-          ),
-        );
-      }
-    },
-  );
-  testWidgets('Mongolian preference puts Mongolian first and shows both', (
-    t,
-  ) async {
-    await AppLanguage.instance.select('mn');
-    await t.pumpWidget(bubble());
-    await t.pumpAndSettle();
-    expect(
-      t.getTopLeft(find.textContaining('Цэвэрлээрэй', findRichText: true)).dy,
-      lessThan(
-        t.getTopLeft(find.textContaining('청소해 주세요', findRichText: true)).dy,
-      ),
-    );
-  });
-  testWidgets(
-    'failed translation retains original and retries only for Mongolian',
-    (t) async {
-      var calls = 0;
-      await t.pumpWidget(bubble(status: 'failed', retry: () => calls++));
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining('청소해 주세요', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('번역 다시 시도'), findsNothing);
-      expect(calls, 0);
-      await AppLanguage.instance.select('mn');
-      await t.pumpWidget(
-        bubble(source: 'mn', status: 'failed', retry: () => calls++),
-      );
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining('Цэвэрлээрэй', findRichText: true),
-        findsOneWidget,
-      );
-      await t.tap(find.text('Дахин орчуулах'));
-      expect(calls, 1);
-    },
-  );
-
-  testWidgets(
-    'hidden other language hides Korean toggle and reveals Mongolian original',
-    (t) async {
-      await ChatDisplayPreferences.instance.setShowOtherLanguage(false);
-      for (final source in ['ko', 'mn']) {
-        await t.pumpWidget(bubble(source: source));
-        await t.pumpAndSettle();
-        expect(
-          find.textContaining('청소해 주세요', findRichText: true),
+          find.text(language == 'ko' ? '청소해 주세요' : 'Цэвэрлээрэй'),
           findsOneWidget,
         );
         expect(
-          find.textContaining('Цэвэрлээрэй', findRichText: true),
+          find.text(language == 'ko' ? 'Цэвэрлээрэй' : '청소해 주세요'),
           findsNothing,
         );
-        if (source == 'ko') {
-          expect(find.text('번역 보기'), findsNothing);
-          continue;
-        }
-        await t.tap(find.text('원문 보기'));
-        await t.pump();
-        expect(
-          find.textContaining('Цэвэрлээрэй', findRichText: true),
-          findsOneWidget,
-        );
-        await t.tap(find.text('접기'));
-        await t.pump();
-        expect(
-          find.textContaining('Цэвэрлээрэй', findRichText: true),
-          findsNothing,
-        );
+        expect(find.byType(OutlinedButton), findsNothing);
       }
-    },
-  );
-
-  testWidgets(
-    'hidden mode keeps foreign original during pending or failed translation',
-    (t) async {
-      await ChatDisplayPreferences.instance.setShowOtherLanguage(false);
-      for (final status in ['pending', 'failed']) {
-        await t.pumpWidget(bubble(source: 'mn', status: status));
-        await t.pumpAndSettle();
-        expect(
-          find.textContaining('Цэвэрлээрэй', findRichText: true),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining(
-            status == 'pending' ? '번역 중이에요' : '번역하지 못했어요',
-            findRichText: true,
-          ),
-          findsOneWidget,
-        );
-      }
-    },
-  );
-
-  testWidgets(
-    'display switch persists and updates existing bubbles without a translation request',
-    (t) async {
-      await t.pumpWidget(
-        LanguageScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Column(
-                children: [
-                  const ChatDisplaySettings(),
-                  MessageBubble(
-                    senderId: 'a',
-                    currentUserId: 'b',
-                    originalText: '청소해 주세요',
-                    translatedText: 'Цэвэрлээрэй',
-                    sourceLang: 'ko',
-                    targetLang: 'mn',
-                    timestamp: DateTime(2026),
-                    translationStatus: 'done',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(
-        find.textContaining('Цэвэрлээрэй', findRichText: true),
-        findsOneWidget,
-      );
-      await t.tap(find.byType(Switch));
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining('Цэвэрлээрэй', findRichText: true),
-        findsNothing,
-      );
-      await ChatDisplayPreferences.instance.initialize();
-      expect(ChatDisplayPreferences.instance.showOtherLanguage, false);
-      expect(
-        (await SharedPreferences.getInstance()).getBool(
-          ChatDisplayPreferences.storageKey,
-        ),
-        false,
-      );
-    },
-  );
+    });
+  }
 
   testWidgets(
     'long bilingual messages fit narrow screen and large text without overflow',

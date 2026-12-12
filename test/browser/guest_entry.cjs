@@ -115,7 +115,6 @@ test('guest chat keeps its header visible and collapses the guide without hiding
   assert.equal(await rules.evaluate(el => el.open), false);
   assert.equal(await page.getByText('숨겨야 할 번역').count(), 0);
   assert.equal(await page.getByText('상대 원문 23', { exact: true }).isVisible(), false);
-  await page.locator('.bubble').last().getByRole('button', { name: '상대가 쓴 말 보기' }).click();
-  assert.equal(await page.getByText('상대 원문 23', { exact: true }).isVisible(), true);
+  assert.equal(await page.locator('.bubble button').count(), 0);
   assert.equal(await page.getByRole('button', { name: '대화 닫기' }).isVisible(), true);
 });

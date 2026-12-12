@@ -17,7 +17,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'ui_errors.dart';
 import 'push_service.dart';
 import 'push_platform.dart' as platform;
-import 'chat_display_preferences.dart';
 import 'account_deletion_screen.dart';
 import 'translation_review_screen.dart';
 import 'session_sign_out.dart';
@@ -408,14 +407,6 @@ class _SettingsScreenState extends State<SettingsScreen>
               Icons.card_giftcard_outlined,
               referralLabel(context),
               () => showReferralInviteDialog(context),
-            ),
-            _item(
-              Icons.chat_bubble_outline,
-              tr(context, 'messageDisplay'),
-              () => _showDetails(
-                tr(context, 'messageDisplay'),
-                const ChatDisplaySettings(),
-              ),
             ),
             _item(
               Icons.notifications_outlined,

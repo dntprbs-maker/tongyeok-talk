@@ -21,7 +21,7 @@ void main() {
         timestamp: DateTime(2026, 11, 19), translationStatus: item.key,
       )))));
       expect(find.textContaining(AppLanguage.instance.text(item.value), findRichText: true), findsOneWidget);
-      expect(find.textContaining('Баярлалаа.', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Баярлалаа.', findRichText: true), findsNothing);
       expect(find.textContaining(AppLanguage.instance.text('translationPending'), findRichText: true), findsNothing);
     });
   }

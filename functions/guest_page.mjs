@@ -16,7 +16,6 @@ function fail(e){$('error').textContent=({no_credit:'초대한 회원의 번역�
 async function api(action,body){const r=await fetch(root+'/guest-api/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})},body:JSON.stringify({id,...body}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});const data=await r.json();if(!r.ok)throw Error(data.error||'network');return data;}
 function finish(){closed=true;clearTimeout(timer);token=null;invite=null;try{sessionStorage.removeItem(storageKey);}catch{}$('messages').replaceChildren();for(const x of ['entry','messages','title','send','end'])$(x).classList.add('hidden');$('ended').classList.remove('hidden');$('error').textContent='';}
 let renderedMessages='';
-const expandedMessages=new Set();
 function renderMessages(messages){
  const snapshot=JSON.stringify(messages);
  if(snapshot===renderedMessages)return;
@@ -31,29 +30,6 @@ function renderMessages(messages){
   const primary=document.createElement('div');
   primary.textContent=mine?message.original:translated?message.translation:failed?'번역하지 못했습니다.':'번역 중…';
   bubble.append(primary);
-  if(translated){
-   const toggle=document.createElement('button');
-   toggle.type='button';
-   toggle.className='plain';
-   toggle.style.color='inherit';
-   const secondary=document.createElement('div');
-   secondary.className='small';
-   secondary.id='message-detail-'+message.id;
-   secondary.textContent=mine?message.translation:message.original;
-   toggle.setAttribute('aria-controls',secondary.id);
-   function updateExpansion(){
-    const expanded=expandedMessages.has(message.id);
-    secondary.hidden=!expanded;
-    toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent=expanded?'접기':mine?'번역문 보기':'원문 보기';
-   }
-   toggle.onclick=()=>{
-    if(!expandedMessages.delete(message.id))expandedMessages.add(message.id);
-    updateExpansion();
-   };
-   updateExpansion();
-   bubble.append(toggle,secondary);
-  }
   return bubble;
  });
  $('messages').replaceChildren(...bubbles);

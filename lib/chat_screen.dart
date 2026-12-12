@@ -895,7 +895,6 @@ class ChatScreenState extends State<ChatScreen>
                     translationStatus: status,
                     sent: msg['sent'] as bool,
                     read: msg['read'] as bool,
-                    singleLanguage: true,
                     onRetry: ((status == 'failed' &&
                               (msg['creditManaged'] == true || msg['retryAllowed'] == true)) ||
                           (msg['translationStatus'] == 'pending' &&

@@ -24,8 +24,6 @@ header{padding:10px 16px;background:white}
 #title{margin:4px 16px;padding:4px 12px;font-size:14px}
 #entry,#ended{overflow-y:auto}
 .language-emphasis{font-size:20px;font-weight:750}
-.bubble .original-toggle{display:block;margin-top:4px;font-size:12px;text-decoration:underline}
-.bubble .small:not([hidden]){margin-top:5px}
 </style>
 
 <main>
@@ -69,7 +67,6 @@ function fail(e){$('error').textContent=({no_credit:'초대한 회원의 번역�
 async function api(action,body){const r=await fetch(root+'/guest-api/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})},body:JSON.stringify({id,...body}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});const data=await r.json();if(!r.ok)throw Error(data.error||'network');return data;}
 function finish(){closed=true;clearTimeout(timer);forgetPending();token=null;invite=null;try{sessionStorage.removeItem(storageKey);}catch{}$('messages').replaceChildren();for(const x of ['entry','rules','messages','title','send','end'])$(x).classList.add('hidden');$('ended').classList.remove('hidden');$('error').textContent='';}
 let renderedMessages='';
-const expandedMessages=new Set();
 function renderMessages(messages){
  const snapshot=JSON.stringify(messages);
  if(snapshot===renderedMessages)return;
@@ -85,29 +82,6 @@ function renderMessages(messages){
   const primary=document.createElement('div');
   primary.textContent=mine?message.original:translated?message.translation:failed?'번역하지 못했습니다.':'번역 중…';
   bubble.append(primary);
-  if(!mine&&translated){
-   const toggle=document.createElement('button');
-   toggle.type='button';
-   toggle.className='plain original-toggle';
-   toggle.style.color='inherit';
-   const secondary=document.createElement('div');
-   secondary.className='small';
-   secondary.id='message-detail-'+message.id;
-   secondary.textContent=message.original;
-   toggle.setAttribute('aria-controls',secondary.id);
-   function updateExpansion(){
-    const expanded=expandedMessages.has(message.id);
-    secondary.hidden=!expanded;
-    toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent=expanded?'상대가 쓴 말 접기':'상대가 쓴 말 보기';
-   }
-   toggle.onclick=()=>{
-    if(!expandedMessages.delete(message.id))expandedMessages.add(message.id);
-    updateExpansion();
-   };
-   updateExpansion();
-   bubble.append(toggle,secondary);
-  }
   return bubble;
  });
  list.replaceChildren(...bubbles);

@@ -17,7 +17,6 @@ import 'settings_screen.dart';
 import 'app_language.dart';
 import 'brand.dart';
 import 'read_receipts.dart';
-import 'chat_display_preferences.dart';
 import 'referral_screen.dart';
 import 'qa_account_switcher.dart';
 import 'web_session_startup.dart';
@@ -31,7 +30,6 @@ Future<void> main() async {
   await Future.wait<void>([
     initializeReferralLinks(),
     AppLanguage.instance.initialize(),
-    ChatDisplayPreferences.instance.initialize(),
     initializeDateFormatting('ko'),
     initializeDateFormatting('mn'),
     Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
