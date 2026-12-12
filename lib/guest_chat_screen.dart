@@ -362,9 +362,12 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
                             height: 138,
                             excludeFromSemantics: true,
                           ),
-                          const Text(
-                            '저는 몽골어를 쓰고 서로 각자의 언어로 읽을 수 있어요.\n아래 QR코드를 스캔하면 대화를 시작할 수 있어요.',
-                            textAlign: TextAlign.center,
+                          const SizedBox(height: 10),
+                          Image.asset(
+                            'assets/images/qr-invite-korean-guide.png',
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            semanticLabel: '저는 몽골어를 쓰고 서로 각자의 언어로 읽을 수 있어요. QR코드를 스캔하면 대화가 시작돼요.',
                           ),
                           const SizedBox(height: 10),
                           QrImageView(

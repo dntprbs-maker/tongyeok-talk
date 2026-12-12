@@ -80,6 +80,7 @@ flutter:
     #   - images/a_dot_ham.jpeg
     assets:
         - assets/images/qr-conversation.webp
+        - assets/images/qr-invite-korean-guide.png
         - assets/images/phone-conversation.webp
         - assets/images/BridgeChat.png
         - assets/images/interpreter-talk.png
