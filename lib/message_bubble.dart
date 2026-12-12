@@ -7,7 +7,7 @@ class MessageBubble extends StatelessWidget {
   final DateTime timestamp;
   final String? sourceLang, targetLang;
   final String translationStatus;
-  final bool sent, read;
+  final bool sent, read, showReviewerLanguages;
   final VoidCallback? onRetry, onReportTranslation;
   const MessageBubble({
     super.key,
@@ -21,6 +21,7 @@ class MessageBubble extends StatelessWidget {
     this.translationStatus = 'pending',
     this.sent = true,
     this.read = false,
+    this.showReviewerLanguages = false,
     this.onRetry,
     this.onReportTranslation,
   });
@@ -47,6 +48,9 @@ class MessageBubble extends StatelessWidget {
           _ => 'translationPending',
         });
 
+    final otherLanguage = primary == 'ko' ? 'mn' : 'ko';
+    final reviewerText = showReviewerLanguages ? values[otherLanguage] : null;
+
     final bubble = Container(
       key: const ValueKey('message-surface'),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
@@ -69,6 +73,10 @@ class MessageBubble extends StatelessWidget {
             textWidthBasis: TextWidthBasis.longestLine,
             style: TextStyle(fontSize: 16, height: 1.3, color: color),
           ),
+          if (reviewerText != null) ...[
+            const SizedBox(height: 5),
+            Text(reviewerText, style: TextStyle(fontSize: 14, color: color)),
+          ],
           if (translationStatus != 'done' && onRetry != null && primary == 'mn')
             TextButton(
               onPressed: onRetry,

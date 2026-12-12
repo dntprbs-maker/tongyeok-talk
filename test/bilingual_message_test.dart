@@ -19,6 +19,7 @@ void main() {
   Widget bubble({
     String status = 'done',
     String source = 'ko',
+    bool reviewer = false,
     VoidCallback? retry,
   }) => LanguageScope(
     child: MaterialApp(
@@ -26,6 +27,7 @@ void main() {
         body: MessageBubble(
           senderId: 'a',
           currentUserId: 'a',
+          showReviewerLanguages: reviewer,
           originalText: source == 'ko' ? '청소해 주세요' : 'Цэвэрлээрэй',
           translatedText: source == 'ko' ? 'Цэвэрлээрэй' : '청소해 주세요',
           sourceLang: source,
@@ -55,6 +57,15 @@ void main() {
       }
     });
   }
+
+  testWidgets('reviewer sees both languages without a toggle', (tester) async {
+    await AppLanguage.instance.select('mn');
+    await tester.pumpWidget(bubble(reviewer: true));
+    await tester.pumpAndSettle();
+    expect(find.text('청소해 주세요'), findsOneWidget);
+    expect(find.text('Цэвэрлээрэй'), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsNothing);
+  });
 
   testWidgets(
     'long bilingual messages fit narrow screen and large text without overflow',

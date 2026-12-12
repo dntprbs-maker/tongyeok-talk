@@ -121,10 +121,17 @@ class ChatScreenState extends State<ChatScreen>
     }
   }
 
+  bool _showReviewerLanguages = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _currentUser.getIdTokenResult().then((token) {
+      if (mounted && token.claims?['translationReviewer'] == true) {
+        setState(() => _showReviewerLanguages = true);
+      }
+    }, onError: (Object _) {});
     _history = MessageHistory(FirestoreMessageSource(widget.conversationId));
     _receiptSubscription = FirebaseFirestore.instance
         .collection('conversations')
@@ -307,7 +314,8 @@ class ChatScreenState extends State<ChatScreen>
     );
     final peer = directChatPeer(data, _currentUser.uid);
     if (peer != null) {
-      final profile = profiles.firstWhere((profile) => profile.id == peer).data();
+      final profile =
+          profiles.firstWhere((profile) => profile.id == peer).data();
       if (profile != null && profile['deleted'] != true) {
         _peerUid = peer;
         _peerOriginalName =
@@ -637,9 +645,7 @@ class ChatScreenState extends State<ChatScreen>
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context),
           ),
-          Expanded(
-            child: _buildPeerTitle(),
-          ),
+          Expanded(child: _buildPeerTitle()),
           IconButton(
             tooltip: tr(context, 'chatDeliveryInfo'),
             icon: const Icon(Icons.info_outline, size: 21),
@@ -699,27 +705,38 @@ class ChatScreenState extends State<ChatScreen>
     if (peer == null) return name(original);
     return ListenableBuilder(
       listenable: _contactNames,
-      builder: (context, _) => StreamBuilder<String?>(
-        stream: _aliasStream,
-        builder: (context, snapshot) => DirectChatNameAction(
-          name: snapshot.data ?? _contactNames.name(peer) ?? original,
-          label: tr(context, 'contactAliasEdit'),
-          onEdit: snapshot.connectionState == ConnectionState.waiting ||
-                    snapshot.hasError
-                ? null
-                : () => showDialog<void>(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (_) => ContactAliasDialog(
-                    original: original,
-                    alias: snapshot.data,
-                    onSave: (alias) => _aliases.update(peer, alias),
-                    onPickContact: _contactNames.available ? () => _contactNames.pick(peer) : null,
-                    onClearContact: _contactNames.hasManual(peer) ? () => _contactNames.clear(peer) : null,
-                  ),
+      builder:
+          (context, _) => StreamBuilder<String?>(
+            stream: _aliasStream,
+            builder:
+                (context, snapshot) => DirectChatNameAction(
+                  name: snapshot.data ?? _contactNames.name(peer) ?? original,
+                  label: tr(context, 'contactAliasEdit'),
+                  onEdit:
+                      snapshot.connectionState == ConnectionState.waiting ||
+                              snapshot.hasError
+                          ? null
+                          : () => showDialog<void>(
+                            context: context,
+                            barrierDismissible: false,
+                            builder:
+                                (_) => ContactAliasDialog(
+                                  original: original,
+                                  alias: snapshot.data,
+                                  onSave:
+                                      (alias) => _aliases.update(peer, alias),
+                                  onPickContact:
+                                      _contactNames.available
+                                          ? () => _contactNames.pick(peer)
+                                          : null,
+                                  onClearContact:
+                                      _contactNames.hasManual(peer)
+                                          ? () => _contactNames.clear(peer)
+                                          : null,
+                                ),
+                          ),
                 ),
-        ),
-      ),
+          ),
     );
   }
 
@@ -785,7 +802,8 @@ class ChatScreenState extends State<ChatScreen>
                 'id': doc.id,
                 'translationStatus': status,
                 'creditManaged': data['creditManaged'] == true,
-                'sent': !doc.metadata.hasPendingWrites ||
+                'sent':
+                    !doc.metadata.hasPendingWrites ||
                     (isMe && _confirmedOutgoingIds.contains(doc.id)),
                 'read': isMe && others > 0,
                 'retryAllowed':
@@ -887,6 +905,7 @@ class ChatScreenState extends State<ChatScreen>
                     key: ValueKey(id),
                     senderId: msg['senderId'] as String,
                     currentUserId: _currentUser.uid,
+                    showReviewerLanguages: _showReviewerLanguages,
                     originalText: msg['originalText'] as String,
                     translatedText: translation,
                     timestamp: dt,
@@ -895,33 +914,43 @@ class ChatScreenState extends State<ChatScreen>
                     translationStatus: status,
                     sent: msg['sent'] as bool,
                     read: msg['read'] as bool,
-                    onRetry: ((status == 'failed' &&
-                              (msg['creditManaged'] == true || msg['retryAllowed'] == true)) ||
-                          (msg['translationStatus'] == 'pending' &&
-                              DateTime.now().difference(dt).inSeconds > 60)) &&
-                          !_retrying.contains(id)
-                      ? () => _retryTranslation(id)
-                      : null,
+                    onRetry:
+                        ((status == 'failed' &&
+                                        (msg['creditManaged'] == true ||
+                                            msg['retryAllowed'] == true)) ||
+                                    (msg['translationStatus'] == 'pending' &&
+                                        DateTime.now()
+                                                .difference(dt)
+                                                .inSeconds >
+                                            60)) &&
+                                !_retrying.contains(id)
+                            ? () => _retryTranslation(id)
+                            : null,
                   );
                   if (!_selectingReport ||
                       msg['senderId'] == _currentUser.uid ||
                       msg['targetLang'] != LanguageScope.of(context).code ||
                       status != 'done' ||
-                      translation.trim().isEmpty) return bubble;
+                      translation.trim().isEmpty)
+                    return bubble;
                   return Row(
                     children: [
                       Checkbox(
                         value: _reportIds.contains(id),
                         semanticLabel: tr(context, 'selectTranslationReport'),
-                        onChanged: _reportSending ? null : (selected) {
-                          setState(() {
-                            if (selected == true && _reportIds.length < 50) {
-                              _reportIds.add(id);
-                            } else if (selected == false) {
-                              _reportIds.remove(id);
-                            }
-                          });
-                        },
+                        onChanged:
+                            _reportSending
+                                ? null
+                                : (selected) {
+                                  setState(() {
+                                    if (selected == true &&
+                                        _reportIds.length < 50) {
+                                      _reportIds.add(id);
+                                    } else if (selected == false) {
+                                      _reportIds.remove(id);
+                                    }
+                                  });
+                                },
                       ),
                       Expanded(child: bubble),
                     ],

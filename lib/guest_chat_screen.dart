@@ -92,30 +92,32 @@ Future<void> showGuestInvite(
   if (!smsOnly) {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(
-          memberOnly
-              ? '확인을 누르면 나오는 화면을 대화 상대에게 보여주세요.'
-              : '«Батлах» товчийг дараад гарч ирэх дэлгэцийг ярилцах хүндээ үзүүлээрэй.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(memberOnly ? '확인' : 'Батлах'),
+      builder:
+          (dialogContext) => AlertDialog(
+            content: Text(
+              memberOnly
+                  ? '확인을 누르면 나오는 화면을 대화 상대에게 보여주세요.'
+                  : '«Батлах» товчийг дараад гарч ирэх дэлгэцийг ярилцах хүндээ үзүүлээрэй.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(memberOnly ? '확인' : 'Батлах'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirmed != true || !context.mounted) return;
   }
   await showDialog<void>(
     context: context,
     barrierColor: const Color(0xAB101827),
-    builder: (_) => GuestInviteScreen(
-      smsOnly: smsOnly,
-      recipient: recipient,
-      memberOnly: memberOnly,
-    ),
+    builder:
+        (_) => GuestInviteScreen(
+          smsOnly: smsOnly,
+          recipient: recipient,
+          memberOnly: memberOnly,
+        ),
   );
 }
 
@@ -123,7 +125,12 @@ class GuestInviteScreen extends StatefulWidget {
   final bool smsOnly;
   final bool memberOnly;
   final String? recipient;
-  const GuestInviteScreen({super.key, this.smsOnly = false, this.recipient, this.memberOnly = false});
+  const GuestInviteScreen({
+    super.key,
+    this.smsOnly = false,
+    this.recipient,
+    this.memberOnly = false,
+  });
   @override
   State<GuestInviteScreen> createState() => _GuestInviteScreenState();
 }
@@ -161,7 +168,10 @@ class _GuestInviteScreenState extends State<GuestInviteScreen> with RouteAware {
 
   Future<Map<String, dynamic>> _createInvite() async {
     final ownerUid = _ownerUid;
-    final invite = await guestApi(widget.memberOnly ? 'create-member' : 'create', {});
+    final invite = await guestApi(
+      widget.memberOnly ? 'create-member' : 'create',
+      {},
+    );
     if (!mounted || FirebaseAuth.instance.currentUser?.uid != ownerUid) {
       return invite;
     }
@@ -475,10 +485,17 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
   Map<String, dynamic>? _room;
   String? _error, _lastSaved, _sendId, _sendText;
   bool _sending = false, _closing = false, _polling = false;
+  bool _showReviewerLanguages = false;
+
   @override
   void initState() {
     super.initState();
     _poll();
+    FirebaseAuth.instance.currentUser!.getIdTokenResult().then((token) {
+      if (mounted && token.claims?['translationReviewer'] == true) {
+        setState(() => _showReviewerLanguages = true);
+      }
+    }, onError: (Object _) {});
   }
 
   @override
@@ -751,6 +768,7 @@ class _GuestMemberChatState extends State<GuestMemberChat> {
                             key: ValueKey(message['id']),
                             senderId: message['sender'] as String,
                             currentUserId: 'member',
+                            showReviewerLanguages: _showReviewerLanguages,
                             originalText: message['original'] as String,
                             translatedText:
                                 message['translation'] as String? ?? '',
